@@ -342,6 +342,8 @@ OFFICIAL_HEADER = [
     "Sažetak (SR)", "Summary (EN)", "Link", "Originalni URL institucije / Institution's original URL",
     "Snimak u arhivi / Wayback snapshot", "Kompletnost zapisa / Record completeness",
     "Pronašao bot / Found by bot", "Proverio čovek / Checked by human",
+    "Ista poruka kao / Same message as", "Broj prenosa u medijima / Media pickups",
+    "Mediji koji su preneli / Outlets that reported it",
 ]
 OFFICIAL_OLD_NAMES = {"Institucija / Institution": "Institucija po ključnoj reči / Matched institution"}
 OFFICIAL_KEEP_IF_SET = {"Važi do / Valid until", "Zamenjuje poruku / Supersedes",
@@ -913,6 +915,10 @@ def article_text(page: str, url: str) -> str:
     soup = BeautifulSoup(page, "html.parser")
     for tag in soup(["script", "style", "nav", "header", "footer", "aside", "form"]):
         tag.decompose()
+    for tag in soup.find_all(attrs={"class": re.compile(r"menu|nav|sidebar|widget|footer|header", re.I)}):
+        tag.decompose()
+    for tag in soup.find_all(attrs={"id": re.compile(r"menu|nav|sidebar|widget|footer|header", re.I)}):
+        tag.decompose()
     node = soup.find("article") or soup.body or soup
     return fix_homoglyphs(re.sub(r"\n{3,}", "\n\n", node.get_text("\n", strip=True)))
 
@@ -983,10 +989,22 @@ def load_texts(items: list[dict]) -> None:
                 it["text"] = ""
 
 
+def looks_like_menu(text: str) -> bool:
+    """Tekst sa mnogo kratkih redova = meni ili spisak linkova (npr. "Klinike Obrenovac"), ne članak."""
+    lines = [l for l in (text or "").splitlines() if l.strip()]
+    if len(lines) < 8:
+        return False
+    short = sum(1 for l in lines if len(l) < 45)
+    return short / len(lines) > 0.7
+
+
 def apply_ncd(items: list[dict]) -> None:
     for it in items:
         text = it.get("text", "")
-        if text:
+        if is_homepage(it["link"]) or looks_like_menu(text):
+            text = ""
+            note = "samo naslov: početna strana ili meni, nije članak / headline only: homepage or menu"
+        elif text:
             note = "provereno: ceo tekst / checked: full text"
         elif is_google_link(it["link"]):
             note = "samo naslov, Google News link / headline only"
@@ -1363,12 +1381,13 @@ def derive_official(rows: list[dict]) -> list[dict]:
             issues.append("nema vremena objave / no publication time")
         r["Kompletnost zapisa / Record completeness"] = (
             "Nekompletan / Incomplete: " + "; ".join(issues)) if issues else "Kompletan / Complete"
+    group_reposts(rows)
     # Zamenjuje poruku: ista institucija + ista tema (voda, vazduh, povređeni), prethodna objava po vremenu
     def when(r):
         return f"{r.get('Datum / Date', '')} {r.get('Objavljeno / Published') or r.get('Pronašao bot / Found by bot', '')[11:16]}"
     last: dict[tuple[str, str], str] = {}
     for r in sorted(rows, key=when):
-        if "početna strana" in r["Kompletnost zapisa / Record completeness"]:
+        if "početna strana" in r["Kompletnost zapisa / Record completeness"] or r.get("Ista poruka kao / Same message as"):
             continue
         prev = []
         for t in r["Tema / Topic"].split("; "):
@@ -1380,6 +1399,72 @@ def derive_official(rows: list[dict]) -> list[dict]:
         if prev and not r.get("Zamenjuje poruku / Supersedes"):
             r["Zamenjuje poruku / Supersedes"] = "; ".join(dict.fromkeys(prev))
     return rows
+
+
+_STOP = {"batut", "institut", "objavio", "objavila", "izdao", "izdala", "preporuke", "preporuka", "oglasio",
+         "oglasila", "hitno", "važne", "vazne", "nakon", "posle", "zbog", "eksplozije", "eksplozija", "bariču", "baricu",
+         "barič", "obrenovac", "obrenovcu", "građane", "građanima", "stanovnike", "stanovnicima", "sledeće", "detaljne"}
+
+
+def _words(t: str) -> set[str]:
+    return {w for w in re.findall(r"\w{4,}", fix_homoglyphs(t).lower()) if w not in _STOP}
+
+
+def group_reposts(rows: list[dict]) -> None:
+    """Ista poruka iste institucije, preneta u više medija → jedna glavna, ostale "Ista poruka kao Zxx".
+    Pravilo: ista institucija, isti dan, u roku od 6 sati, ista tema ili iste reči u naslovu; samo mediji se pripajaju."""
+    def t(r):
+        return f"{r.get('Datum / Date', '')} {r.get('Objavljeno / Published') or r.get('Pronašao bot / Found by bot', '')[11:16] or '23:59'}"
+    for r in rows:
+        r["Ista poruka kao / Same message as"] = ""
+        r["Broj prenosa u medijima / Media pickups"] = ""
+        r["Mediji koji su preneli / Outlets that reported it"] = ""
+    groups: dict[tuple, list[dict]] = {}
+    for r in sorted(rows, key=lambda r: (not r.get("Gde je objavljeno / Published by", "").startswith("Zvanični"), t(r))):
+        if "početna strana" in r.get("Kompletnost zapisa / Record completeness", ""):
+            continue
+        issuer = r.get("Ko je izdao / Issued by", "")
+        if not issuer or issuer.startswith("Nepoznato"):
+            continue
+        key = (issuer, r.get("Datum / Date", ""))
+        placed = False
+        is_media = not r.get("Gde je objavljeno / Published by", "").startswith("Zvanični")
+        name_words = _words(issuer) | {"krizni", "kriznog", "štab", "štaba", "stab", "sektor", "ministarstvo", "grad"}
+        best, best_score = None, 0.0
+        for g in (groups.get(key, []) if is_media else []):     # dve zvanične objave se nikad ne spajaju
+            head = g[0]
+            hours = abs(int(t(r)[11:13] or 0) - int(t(head)[11:13] or 0))
+            if hours > 6:
+                continue
+            same_topic = set(r.get("Tema / Topic", "").split("; ")) & set(head.get("Tema / Topic", "").split("; ")) \
+                - {"Ostalo / Other", ""}
+            common = (_words(r.get("Naslov (original) / Headline (original)", "")) & \
+                _words(" ".join(x.get("Naslov (original) / Headline (original)", "") for x in g))) - name_words
+            vague = "Ostalo / Other" in (r.get("Tema / Topic", ""), head.get("Tema / Topic", ""))
+            score = 2 * len(same_topic) + len(common) + (0.5 if vague else 0)
+            if score > best_score:
+                best, best_score = g, score
+        if best is not None:
+            best.append(r)
+            placed = True
+        if not placed:
+            groups.setdefault(key, []).append([r])
+    for glist in groups.values():
+        for g in glist:
+            if len(g) < 2:
+                continue
+            head = g[0]
+            outlets = []
+            topics = [x for x in head.get("Tema / Topic", "").split("; ") if x and x != "Ostalo / Other"]
+            for r in g[1:]:
+                r["Ista poruka kao / Same message as"] = head["ID"]
+                where = r.get("Gde je objavljeno / Published by", "")
+                outlets.append(where.split(": ", 1)[-1])
+                topics += [x for x in r.get("Tema / Topic", "").split("; ") if x and x != "Ostalo / Other" and x not in topics]
+            head["Broj prenosa u medijima / Media pickups"] = str(len(g) - 1)
+            head["Mediji koji su preneli / Outlets that reported it"] = "; ".join(dict.fromkeys(outlets))
+            if topics:
+                head["Tema / Topic"] = "; ".join(topics)       # tema glavne = sve teme iz prenosa
 
 
 def merge_official(old_table: list[list[str]], new_rows: list[dict]) -> list[list[str]]:
@@ -1469,9 +1554,12 @@ def build_by_hour(rows: list[list[str]]) -> list[list[str]]:
 def build_official_by_hour(rows: list[list[str]]) -> list[list[str]]:
     """Сколько сообщений каждое учреждение опубликовало за каждый час."""
     i_inst = OFFICIAL_HEADER.index("Ko je izdao / Issued by")
+    i_same = OFFICIAL_HEADER.index("Ista poruka kao / Same message as")
     pairs = []
     for r in rows:
         r = list(r) + [""] * (len(OFFICIAL_HEADER) - len(r))
+        if r[i_same]:
+            continue
         for inst in [x.strip() for x in r[i_inst].split(";") if x.strip()] or ["?"]:
             pairs.append((r[0], r[1], inst, inst))
     return hour_matrix(pairs)
@@ -2036,15 +2124,30 @@ def recheck_old_ncd(store) -> None:
         r = list(r) + [""] * (len(NEWS_HEADER) - len(r))
         if not r[i_kw].strip() and (r[i_title] or r[i_link]):
             todo.append((n, r))
+        elif r[i_link] and is_homepage(r[i_link]) and "početna strana" not in r[i_kw]:
+            todo.append((n, r))           # stara greška: reči iz menija početne strane
+        elif ("[tekst / text]" in r[i_kw] and "[naslov" not in r[i_kw] and "meni" not in r[i_kw]
+              and ARCHIVE_DIR and r[i_copy] and (Path(ARCHIVE_DIR) / r[i_copy]).exists()
+              and looks_like_menu((Path(ARCHIVE_DIR) / r[i_copy]).read_text(encoding="utf-8", errors="ignore"))):
+            r[i_ncd] = ""                 # "Da" je došao iz menija → ponovo, sme da se spusti
+            todo.append((n, r))
     if not todo:
         return
     opened = 0
     updates = []
     for n, r in todo:
         text, note = "", "samo naslov / headline only"
+        if r[i_link] and is_homepage(r[i_link]):
+            # početna strana: samo naslov, i SME da spusti raniji "Da" koji je došao iz menija
+            value, words = ncd_decide("", f"{r[i_title]}", "",
+                                      "samo naslov: početna strana, nije članak / headline only: homepage")
+            updates.append((n, value, words))
+            continue
         copy = Path(ARCHIVE_DIR) / r[i_copy] if ARCHIVE_DIR and r[i_copy] else None
         if copy and copy.exists():
             text, note = copy.read_text(encoding="utf-8", errors="ignore"), "provereno: kopija iz arhive / checked: archived text"
+            if looks_like_menu(text):
+                text, note = "", "samo naslov: meni, nije članak / headline only: menu"
         elif r[i_link] and not is_google_link(r[i_link]) and opened < MAX_NCD_RECHECK:
             opened += 1
             try:
@@ -2094,6 +2197,8 @@ def build_current(official_rows: list[list[str]], now: datetime) -> list[list[st
         when = f"{r[H['Datum / Date']]} {r[H['Objavljeno / Published']]}".strip()
         if "početna strana" in r[H["Kompletnost zapisa / Record completeness"]]:
             continue                               # početna strana sajta nije objava
+        if r[H["Ista poruka kao / Same message as"]]:
+            continue                               # prenos iste poruke u drugom mediju
         insts = [r[H["Ko je izdao / Issued by"]] or "Nepoznato / Unknown"]
         topics = [x.strip() for x in r[H["Tema / Topic"]].split(";") if x.strip()] or ["Ostalo / Other"]
         for inst in insts:
