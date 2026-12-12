@@ -187,7 +187,9 @@ NCD_VALUES = ["Da / Yes", "Indirektno / Indirectly", "Ne / No"]
 # (название, роль, сайт, слова, по которым учреждение узнаётся в тексте СМИ)
 INSTITUTIONS = [
     ("Krizni štab GO Obrenovac", "Krizni štab opštine: evakuacija, prihvat, voda / Municipal crisis staff",
-     "https://www.obrenovac.rs", ["krizni štab", "krizni stab", "кризни штаб", "opština obrenovac", "општина обреновац"]),
+     "https://www.obrenovac.rs", ["krizni štab", "krizni stab", "кризни штаб", "opština obrenovac", "општина обреновац",
+                                  "opštine obrenovac", "go obrenovac", "gradska opština obrenovac", "гo обреновац",
+                                  "го обреновац", "градска општина обреновац", "општине обреновац"]),
     ("Dom zdravlja Obrenovac", "Primarna zaštita, Hitna pomoć, dijaliza / Primary care, emergency, dialysis",
      "https://domzdravljaobrenovac.com", ["dom zdravlja", "дом здравља"]),
     ("Ministarstvo zdravlja", "Bolnice, broj povređenih / Ministry of Health",
@@ -288,11 +290,12 @@ OFFICIAL_TOPICS = {
                                                  "црвени крст", "прикупљ"],
     "Saobraćaj / Transport": ["saobraćaj", "saobracaj", "autobus", "zatvoren put", "obustav",
                                        "саобраћај", "аутобус", "обустав"],
-    "Struja i gas / Power & gas": ["struj", "elektrodistrib", "isporuk", "gasa", "gasom", "gasovod", "grejanj",
-                                          "струј", "електродистриб", "испорук", "гаса", "гасом", "гасовод", "грејањ"],
+    "Struja i gas / Power & gas": ["struj", "elektrodistrib", "isporuk", " gasa", " gasom", " gas ", " gas,", " gas.",
+                                          "gasovod", "grejanj", "струј", "електродистриб", "испорук", " гаса", " гасом",
+                                          " гас ", "гасовод", "грејањ"],
     "Psihološka pomoć / Mental health": ["psiholo", "психоло"],
     "Povređeni i žrtve / Casualties": ["povređen", "povredjen", "poginu", "stradal", "žrtv", "zrtv", "hospitalizov",
-                                       "zbrinut", "повређен", "погину", "страдал", "жртв", "хоспитализов", "збринут"],
+                                       "zbrinut", "premin", "nastrad", "smrtn", "premin", "настрад", "премин", "смртн", "повређен", "погину", "страдал", "жртв", "хоспитализов", "збринут"],
 }
 OFFICIAL_AREA = {      # područje (gde), odvojeno od ciljne grupe (kome)
     "Barič": ["barič", "baric", "барич"],
@@ -346,7 +349,7 @@ OFFICIAL_HEADER = [
     "Mediji koji su preneli / Outlets that reported it",
 ]
 OFFICIAL_OLD_NAMES = {"Institucija / Institution": "Institucija po ključnoj reči / Matched institution"}
-OFFICIAL_KEEP_IF_SET = {"Važi do / Valid until", "Zamenjuje poruku / Supersedes",
+OFFICIAL_KEEP_IF_SET = {"Važi do / Valid until",
                         "Originalni URL institucije / Institution's original URL", "Proverio čovek / Checked by human",
                         "Sažetak (SR)", "Summary (EN)", "Snimak u arhivi / Wayback snapshot"}
 INSTITUTIONS_HEADER = ["Institucija / Institution", "Uloga / Role", "Sajt / Website",
@@ -533,7 +536,7 @@ def ncd_decide(current: str, title: str, text: str, text_note: str) -> tuple[str
 
 
 def has_any(text: str, words: list[str]) -> bool:
-    text = fix_homoglyphs(text)
+    text = " " + fix_homoglyphs(text) + " "
     return any(w in text for w in words)
 
 
@@ -882,10 +885,27 @@ def enrich(item: dict) -> dict:
 _DATE_TXT = re.compile(r"(?<!\d)(\d{1,2})\.\s?(\d{1,2})\.\s?(20\d{2})\.?(?:\s*(?:u|у|-|,)?\s*(\d{1,2})[:.](\d{2}))?")
 
 
+_MONTHS = {"januar": 1, "februar": 2, "mart": 3, "april": 4, "maj": 5, "jun": 6, "jul": 7, "avgust": 8,
+           "septembar": 9, "oktobar": 10, "novembar": 11, "decembar": 12}
+_DATE_WORD = re.compile(r"(?<!\d)(\d{1,2})\.?\s+(januar\w*|februar\w*|mart\w*|april\w*|maj\w*|jun\w*|jul\w*|avgust\w*|"
+                        r"septemb\w*|oktob\w*|novemb\w*|decemb\w*)\s+(20\d{2})\.?"
+                        r"(?:\s*(?:godine)?\s*(?:u|-|,)?\s*(\d{1,2})[:.](\d{2}))?", re.I)
+
+
 def date_from_text(soup) -> tuple[datetime | None, bool]:
-    """Datum iz teksta stranice (npr. Batut: "12.12.2026."). Vraća (datum, samo_datum_bez_vremena)."""
+    """Datum iz teksta stranice ("12.12.2026." ili "12. децембар 2026."). Vraća (datum, samo_datum)."""
     node = soup.find("article") or soup.find("main") or soup.body or soup
     txt = node.get_text(" ", strip=True)[:4000]
+    lat = latin_keep_case(txt)
+    for m in _DATE_WORD.finditer(lat):
+        d, mon, y, hh, mm = m.groups()
+        mo = next((v for k, v in _MONTHS.items() if mon.lower().startswith(k[:3])), 0)
+        try:
+            dt = datetime(int(y), mo, int(d), int(hh or 0), int(mm or 0), tzinfo=TZ)
+        except ValueError:
+            continue
+        if dt.year >= 2026:
+            return dt, hh is None
     for m in _DATE_TXT.finditer(txt):
         d, mo, y, hh, mm = m.groups()
         try:
@@ -1079,7 +1099,8 @@ def code_official(it: dict) -> None:
     text = f"{it['title']} {it['description']} {it.get('text', '')[:1500]}".lower()
     it["off_type"] = next((k for k, w in OFFICIAL_TYPES.items() if has_any(text, w)), OFFICIAL_DEFAULT_TYPE)
     it["off_topics"] = "; ".join(k for k, w in OFFICIAL_TOPICS.items() if has_any(text, w)) or "Ostalo / Other"
-    it["off_audience"] = "; ".join(k for k, w in OFFICIAL_AUDIENCE.items() if has_any(text, w)) \
+    short = f"{it['title']} {it['description']}".lower()       # kome: samo naslov i anons (tekst daje šum)
+    it["off_audience"] = "; ".join(k for k, w in OFFICIAL_AUDIENCE.items() if has_any(short, w)) \
         or OFFICIAL_DEFAULT_AUDIENCE
     it["off_status"] = next((k for k, w in OFFICIAL_STATUS.items() if has_any(text, w)), OFFICIAL_DEFAULT_STATUS)
 
@@ -1213,7 +1234,8 @@ def official_link_in(it: dict) -> str:
 
 # --- Ko je izdao: lokalni ogranci i drugi gradovi ---------------------------
 _CYR2LAT_CASE = {**{k: v for k, v in _CYR.items()}, **{k.upper(): v.capitalize() for k, v in _CYR.items()}}
-_CAP = r"([A-ZČĆŠŽĐ][a-zčćšžđ]+(?:\s[A-ZČĆŠŽĐ][a-zčćšžđ]+)?)"
+_CAP = r"(CG|BiH|RS|RH|SAD|[A-ZČĆŠŽĐ][a-zčćšžđ]+(?:\s[A-ZČĆŠŽĐ][a-zčćšžđ]+)?)"
+PLACE_ABBR = {"CG": "Crna Gora", "BiH": "BiH", "RS": "Republika Srpska", "RH": "Hrvatska", "SAD": "SAD"}
 BRANCH_RULES = [
     # (institucija u registru, regex na latinici sa velikim slovima, mesta koja znače "ta" institucija, naziv za drugo mesto)
     ("Crveni krst", r"[Cc]rven\w*\s+[Kk]rst\w*\s+(?:u\s+|grada\s+|opštine\s+)?" + _CAP,
@@ -1230,8 +1252,24 @@ def latin_keep_case(text: str) -> str:
     return "".join(_CYR2LAT_CASE.get(ch, ch) for ch in fix_homoglyphs(text or ""))
 
 
+FOREIGN = r"(Crne Gore|Crna Gora|CG|BiH|Bosne i Hercegovine|Republike Srpske|Hrvatske|Severne Makedonije)"
+FOREIGN_BODY = re.compile(r"((?:Vojska|Vlada|Ministarstvo\s+\w+|Crveni\s+krst|Policija|Uprava\s+policije|"
+                          r"Direktorat\s+za\s+\w+(?:\s+\w+)?|Hitna\s+pomoć|Predsednik|Premijer)\s+" + FOREIGN + r")")
+FOREIGN_CITIES = {"Bar", "Podgorica", "Podgorice", "Nikšić", "Budva", "Kotor", "Cetinje", "Herceg", "Tivat", "Ulcinj",
+                  "Pljevlja", "Bijelo", "Banja", "Banjaluka", "Sarajevo", "Bijeljina", "Trebinje", "Zvornik", "Mostar",
+                  "Zagreb", "Skoplje", "Skopje"}
+
+
 def detect_issuer(title: str, body: str) -> tuple[str, str]:
     """(ko je izdao, lokalni ogranak) za objavu iz medija, iz naslova pa iz teksta."""
+    t0 = latin_keep_case(title)
+    if re.search(r"\b(Prijestonic|Cetinj|Podgoric)", t0):
+        return "Inostranstvo / Abroad", "Ne, inostranstvo / No, abroad (Crna Gora)"
+    m = FOREIGN_BODY.search(t0)
+    if m:                                         # npr. "Vojska Crne Gore", "Vlada CG"
+        country = {"CG": "Crne Gore"}.get(m.group(2), m.group(2))
+        who = m.group(1)[:m.start(2) - m.start(1)].strip()
+        return f"{who} {country} (inostranstvo / abroad)", f"Ne, inostranstvo / No, abroad ({country})"
     for text in (title, body):
         t = latin_keep_case(text)
         tl = t.lower()
@@ -1240,7 +1278,10 @@ def detect_issuer(title: str, body: str) -> tuple[str, str]:
             m = re.search(rx, t)
             if not m:
                 continue
-            place = m.group(1).split()[0]
+            place = m.group(1) if m.group(1) in PLACE_ABBR else m.group(1).split()[0]
+            place = PLACE_ABBR.get(place, place)
+            if place == "Crne" and "Crne Gore" in m.group(1):
+                place = "Crna Gora"
             if place in NOT_PLACE or place.startswith(home):
                 if inst == "Crveni krst" and place.startswith("Srbij"):
                     hits.append((m.start(), "Crveni krst Srbije", "Ne / No"))
@@ -1248,6 +1289,9 @@ def detect_issuer(title: str, body: str) -> tuple[str, str]:
                     hits.append((m.start(), f"Crveni krst {place}", f"Da / Yes ({place})"))
                 else:
                     hits.append((m.start(), inst, "Ne / No"))
+            elif place in ("Crna Gora", "BiH", "Republika Srpska", "Hrvatska", "SAD") or place in FOREIGN_CITIES:
+                label = f"Crveni krst {place} (inostranstvo / abroad)" if inst == "Crveni krst" else f"{inst} ({place})"
+                hits.append((m.start(), label, f"Ne, inostranstvo / No, abroad ({place})"))
             else:
                 hits.append((m.start(), other.format(place=place), f"Da / Yes ({place})"))
         for name, _r, _s, words in INSTITUTIONS:
@@ -1280,8 +1324,8 @@ def issuer_for_site(link: str, title: str) -> str:
 
 
 _VALID_RX = [
-    (re.compile(r"do\s+(?:dalj|daljnj)\w*\s+(?:obaveštenj|obavestenj|naredb)\w*", re.I), "Do daljeg / Until further notice"),
-    (re.compile(r"до\s+даљ\w*\s+(?:обавештењ|наредб)\w*", re.I), "Do daljeg / Until further notice"),
+    (re.compile(r"\bdo\s+(?:daljeg|daljnjeg|dalјeg)\b", re.I), "Do daljeg / Until further notice"),
+    (re.compile(r"\bдо\s+(?:даљег|даљњег)\b", re.I), "Do daljeg / Until further notice"),
     (re.compile(r"\bdo\s+(\d{1,2}\.\s?\d{1,2}\.(?:\s?20\d{2}\.?)?(?:\s*(?:u|у)?\s*\d{1,2}[:.]\d{2})?)", re.I), "{0}"),
     (re.compile(r"\bdo\s+(\d{1,2}[:.]\d{2})\s*(?:č|h|sat)", re.I), "{0}"),
 ]
@@ -1350,7 +1394,15 @@ def derive_official(rows: list[dict]) -> list[dict]:
             if not issuer:
                 issuer = r.get("Institucija po ključnoj reči / Matched institution", "")
         else:
+            # "po ključnoj reči" se računa iznova, sa današnjim spiskom reči
+            lowt = latin_keep_case(f"{title} {r.get('Sažetak (SR)', '')}").lower() + " " + \
+                fix_homoglyphs(f"{title} {r.get('Sažetak (SR)', '')}").lower()
+            fresh = [n for n, _r, _s, words in INSTITUTIONS if has_any(lowt, words)]
+            r["Institucija po ključnoj reči / Matched institution"] = "; ".join(fresh)
             issuer, local = detect_issuer(title, body)
+            if not issuer:                         # ništa po pravilima → institucija po ključnoj reči
+                issuer = r.get("Institucija po ključnoj reči / Matched institution", "").split(";")[0].strip()
+                local = "Ne / No" if issuer else ""
         r["Ko je izdao / Issued by"] = issuer or "Nepoznato / Unknown"
         r["Lokalni ogranak / Local branch"] = local
         low = fix_homoglyphs(text).lower()
@@ -1364,12 +1416,15 @@ def derive_official(rows: list[dict]) -> list[dict]:
             if a in aud.split("; ") and a not in areas:
                 areas.append(a)
         r["Područje / Area"] = "; ".join(areas)
-        aud = "; ".join(a for a in aud.split("; ") if a and a not in ("Barič", "Obrenovac"))
-        new_aud = [k for k, w in OFFICIAL_AUDIENCE.items() if has_any(low, w) and k not in aud]
-        r["Kome je namenjeno / Audience"] = "; ".join([x for x in [aud] + new_aud if x]) or OFFICIAL_DEFAULT_AUDIENCE
-        tops = [t for t in r.get("Tema / Topic", "").split("; ") if t and t != "Ostalo / Other"]
-        tops += [k for k, w in OFFICIAL_TOPICS.items() if k not in tops and has_any(low, w)]
-        r["Tema / Topic"] = "; ".join(tops) or "Ostalo / Other"
+        short = fix_homoglyphs(latin_keep_case(f"{title} {r.get('Sažetak (SR)', '')}")).lower() + " " + \
+            fix_homoglyphs(f"{title} {r.get('Sažetak (SR)', '')}").lower()
+        # kome i tema: iz naslova i sažetka (ceo tekst je davao šum, npr. "deca" svuda)
+        new_aud = [k for k, w in OFFICIAL_AUDIENCE.items() if has_any(short, w)]
+        r["Kome je namenjeno / Audience"] = "; ".join(new_aud) or OFFICIAL_DEFAULT_AUDIENCE
+        main_tops = [k for k, w in OFFICIAL_TOPICS.items() if has_any(short, w)]
+        old_tops = [t for t in r.get("Tema / Topic", "").split("; ") if t and t != "Ostalo / Other"]
+        r["_main_topics"] = main_tops
+        r["Tema / Topic"] = "; ".join(main_tops or old_tops) or "Ostalo / Other"
         if not r.get("Važi do / Valid until"):
             r["Važi do / Valid until"] = valid_until(text)
         if not r.get("Sažetak (SR)") and r.get("_text"):
@@ -1386,18 +1441,21 @@ def derive_official(rows: list[dict]) -> list[dict]:
     def when(r):
         return f"{r.get('Datum / Date', '')} {r.get('Objavljeno / Published') or r.get('Pronašao bot / Found by bot', '')[11:16]}"
     last: dict[tuple[str, str], str] = {}
+    for r in rows:
+        r["Zamenjuje poruku / Supersedes"] = ""
     for r in sorted(rows, key=when):
         if "početna strana" in r["Kompletnost zapisa / Record completeness"] or r.get("Ista poruka kao / Same message as"):
             continue
+        if r["Ko je izdao / Issued by"].startswith("Nepoznato"):
+            continue
         prev = []
-        for t in r["Tema / Topic"].split("; "):
+        for t in r.get("_main_topics", []):
             if t in SUPERSEDE_TOPICS:
                 key = (r["Ko je izdao / Issued by"], t)
                 if key in last:
                     prev.append(last[key])
                 last[key] = r["ID"]
-        if prev and not r.get("Zamenjuje poruku / Supersedes"):
-            r["Zamenjuje poruku / Supersedes"] = "; ".join(dict.fromkeys(prev))
+        r["Zamenjuje poruku / Supersedes"] = "; ".join(dict.fromkeys(prev))      # bot ga računa uvek iznova
     return rows
 
 
@@ -1483,8 +1541,51 @@ def merge_official(old_table: list[list[str]], new_rows: list[dict]) -> list[lis
             continue
         links.add(d["Link"])
         rows.append(d)
+    fill_missing(rows)
     rows = derive_official(rows)
+    # samo institucije Srbije: inostrane (Crna Gora, BiH...) se ne vode na ovom listu
+    rows = [r for r in rows if not is_foreign(r)]
     return [OFFICIAL_HEADER] + [[str(r.get(h, "")) for h in OFFICIAL_HEADER] for r in rows]
+
+
+FOREIGN_TITLE = re.compile(r"\b(Crn[aeoi] Gor[aeiu]|CG\b|BiH\b|Bosn[aeiu] i Hercegovin|Republik[aeiu] Srpsk|"
+                           r"Prijestonic|Cetinj|Podgoric|Nikšić|Budv|Herceg Nov|Banjaluk|Banja Luk|Sarajev|Bijeljin|"
+                           r"Trebinj|Hrvatsk|Severn[aeoi] Makedonij)", re.I)
+
+
+def is_foreign(r: dict) -> bool:
+    if r.get("Lokalni ogranak / Local branch", "").startswith("Ne, inostranstvo"):
+        return True
+    title = latin_keep_case(r.get("Naslov (original) / Headline (original)", ""))
+    return bool(FOREIGN_TITLE.search(title)) and not r.get("Gde je objavljeno / Published by", "").startswith("Zvanični")
+
+
+MAX_FILL = 20   # koliko starih objava bez sažetka/vremena da otvori po pokretanju
+
+
+def fill_missing(rows: list[dict]) -> None:
+    """Stare objave bez sažetka ili vremena: otvori stranicu i uzmi anons i vreme objave (ne Google News)."""
+    todo = [r for r in rows if (not r.get("Sažetak (SR)") or not r.get("Objavljeno / Published"))
+            and r.get("Link") and not is_google_link(r["Link"]) and not is_homepage(r["Link"])
+            and not r.get("_filled")][:MAX_FILL]
+
+    def one(r):
+        it = new_item(outlet="", source_type="", title=r.get("Naslov (original) / Headline (original)", ""),
+                      link=r["Link"], via="")
+        try:
+            it = enrich(it)
+            if it.get("html"):
+                it["text"] = article_text(it["html"], it["link"])[:30000]
+        except Exception:
+            return
+        if not r.get("Sažetak (SR)"):
+            r["Sažetak (SR)"] = lead_of(it)
+        if not r.get("Objavljeno / Published") and it["published"] and not it.get("date_only"):
+            r["Objavljeno / Published"] = fmt(it["published"], "%H:%M")
+        if not r.get("_text"):
+            r["_text"] = (it.get("text") or "")[:3000]
+    with cf.ThreadPoolExecutor(max_workers=6) as ex:
+        list(ex.map(one, todo))
 
 
 def institutions_matrix() -> list[list[str]]:
