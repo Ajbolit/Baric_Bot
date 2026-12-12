@@ -9,9 +9,9 @@
      официальные сайты (община Обреновац, Дом здоровья, Минздрав, МВД, водоканал и др.).
 
 Пишет листы:
-  «Новости (бот)»      — все найденные материалы с временем публикации;
-  «Призывы (бот)»      — те из них, что похожи на призыв о помощи;
-  «По изданиям (бот)»  — колонка на каждое издание, его материалы по времени.
+  «Vesti (bot)»      — все найденные материалы с временем публикации;
+  «Pozivi za pomoć (bot)»      — те из них, что похожи на призыв о помощи;
+  «Po medijima (bot)»  — колонка на каждое издание, его материалы по времени.
 Прошлые статьи: при первом запуске переносит ручные записи (bot/seed/) и ищет
 по новостным картам сайтов (news sitemap) и Google News с начала события.
 
@@ -68,10 +68,10 @@ QUERIES = [
 # --- 2. RSS-ленты ---------------------------------------------------------
 # (название, адрес, тип источника). Неработающие ленты бот пропускает.
 FEEDS = [
-    ("N1", "https://n1info.rs/feed/", "СМИ / Media"),
-    ("Nova.rs", "https://nova.rs/feed/", "СМИ / Media"),
-    ("Danas", "https://www.danas.rs/feed/", "СМИ / Media"),
-    ("Google Trends (Srbija)", "https://trends.google.com/trending/rss?geo=RS", "Тренды / Trends"),
+    ("N1", "https://n1info.rs/feed/", "Mediji / Media"),
+    ("Nova.rs", "https://nova.rs/feed/", "Mediji / Media"),
+    ("Danas", "https://www.danas.rs/feed/", "Mediji / Media"),
+    ("Google Trends (Srbija)", "https://trends.google.com/trending/rss?geo=RS", "Trendovi / Trends"),
 ]
 
 # --- 3. Страницы сайтов ---------------------------------------------------
@@ -79,9 +79,9 @@ FEEDS = [
 # режим «place»  — берём ссылки, где упомянуты Барич или Обреновац;
 # режим «all_new» — берём ЛЮБУЮ новую ссылку (первый запуск запоминает,
 #                   что уже было на странице, и ничего не пишет).
-MEDIA = "СМИ / Media"
-OFFICIAL = "Официальный / Official"
-AGGREGATOR = "Агрегатор / Aggregator"
+MEDIA = "Mediji / Media"
+OFFICIAL = "Zvanični / Official"
+AGGREGATOR = "Agregator / Aggregator"
 
 PAGES = [
     # официальные источники
@@ -93,6 +93,9 @@ PAGES = [
     ("MUP Srbije", "https://www.mup.gov.rs", OFFICIAL, "place"),
     ("Beogradski vodovod (BVK)", "https://www.bvk.rs", OFFICIAL, "place"),
     ("Elektrodistribucija Srbije", "https://elektrodistribucija.rs", OFFICIAL, "place"),  # адрес не проверен
+    ("Vlada Republike Srbije", "https://www.srbija.gov.rs", OFFICIAL, "place"),
+    ("Grad Beograd", "https://www.beograd.rs", OFFICIAL, "place"),
+    ("Crveni krst Srbije", "https://www.redcross.org.rs", OFFICIAL, "place"),
     # агрегатор почти всех сербских СМИ
     ("Naslovi.net", "https://naslovi.net", AGGREGATOR, "event"),
     # СМИ
@@ -146,32 +149,119 @@ CALL_WORDS = [
 ]
 
 TOPICS = [
-    "Взрыв и пострадавшие / Blast & casualties",
-    "Эвакуация / Evacuation",
-    "Здравоохранение / Health services",
-    "Вода, воздух, свет, газ / Utilities & environment",
-    "Призыв о помощи / Call for support",
-    "Официальные заявления / Official statements",
-    "Причина и расследование / Cause & investigation",
-    "Другое / Other",
+    "Eksplozija i povređeni / Blast & casualties",
+    "Evakuacija / Evacuation",
+    "Zdravstvo / Health services",
+    "Voda, vazduh, struja, gas / Utilities & environment",
+    "Poziv za pomoć / Call for support",
+    "Zvanične izjave / Official statements",
+    "Uzrok i istraga / Cause & investigation",
+    "Ostalo / Other",
 ]
-NCD_VALUES = ["Да / Yes", "Косвенно / Indirectly", "Нет / No"]
+NCD_VALUES = ["Da / Yes", "Indirektno / Indirectly", "Ne / No"]
+
+# --- Реестр официальных учреждений -----------------------------------------
+# (название, роль, сайт, слова, по которым учреждение узнаётся в тексте СМИ)
+INSTITUTIONS = [
+    ("Krizni štab GO Obrenovac", "Krizni štab opštine: evakuacija, prihvat, voda / Municipal crisis staff",
+     "https://www.obrenovac.rs", ["krizni štab", "krizni stab", "кризни штаб", "opština obrenovac", "општина обреновац"]),
+    ("Dom zdravlja Obrenovac", "Primarna zaštita, Hitna pomoć, dijaliza / Primary care, emergency, dialysis",
+     "https://domzdravljaobrenovac.com", ["dom zdravlja", "дом здравља"]),
+    ("Ministarstvo zdravlja", "Bolnice, broj povređenih / Ministry of Health",
+     "https://www.zdravlje.gov.rs", ["ministarstvo zdravlja", "министарство здравља"]),
+    ("Gradski zavod za javno zdravlje Beograd", "Voda i vazduh, sanitarne preporuke / City Public Health Institute",
+     "https://www.zdravlje.org.rs", ["zavod za javno zdravlje", "завод за јавно здравље", "gzzjz"]),
+    ("Institut Batut", "Nacionalni institut za javno zdravlje / National Public Health Institute",
+     "https://www.batut.org.rs", ["batut", "батут"]),
+    ("MUP – Sektor za vanredne situacije", "Sektor za vanredne situacije: evakuacija, opasnost / Interior Ministry, Emergency Sector",
+     "https://www.mup.gov.rs", ["mup", "муп", "sektor za vanredne", "сектор за ванредне", "čaušić", "чаушић"]),
+    ("Beogradski vodovod i kanalizacija", "Vodosnabdevanje / Water utility",
+     "https://www.bvk.rs", ["vodovod", "водовод", "bvk"]),
+    ("Elektrodistribucija Srbije", "Snabdevanje strujom / Power distribution",
+     "https://elektrodistribucija.rs", ["elektrodistribucij", "електродистрибуциј", "elektroprivred", "електропривред"]),
+    ("Srbijagas", "Snabdevanje gasom / Gas supply", "", ["srbijagas", "србијагас"]),
+    ("Vlada Republike Srbije", "Vlada / Government",
+     "https://www.srbija.gov.rs", ["vlada", "влада"]),
+    ("Grad Beograd", "Grad Beograd / City of Belgrade",
+     "https://www.beograd.rs", ["grad beograd", "град београд", "gradonačelni", "градоначелни"]),
+    ("Institut za transfuziju krvi Srbije", "Krv i davaoci / Blood Transfusion Institute",
+     "https://www.nbti.org.rs", ["transfuzij", "трансфузиј"]),
+    ("Crveni krst", "Pomoć, punktovi za prikupljanje / Red Cross",
+     "https://www.redcross.org.rs", ["crveni krst", "црвени крст"]),
+]
+
+# --- Кодирование официальных сообщений --------------------------------------
+OFFICIAL_TYPES = {   # порядок важен: первое совпадение
+    "Demanti / Denial": ["demant", "netačn", "netacn", "lažn", "lazn", "демант", "нетачн", "лажн"],
+    "Upozorenje / Warning": ["upozor", "zabran", "ne koristi", "ne pijte", "ne prilaz", "opasn",
+                                 "упозор", "забран", "не користи", "не пијте", "не прилаз", "опасн"],
+    "Preporuka / Recommendation": ["preporu", "savet", "apel", "molimo", "pozivamo", "treba da", "obratite", "obrate",
+                                      "препору", "савет", "апел", "молимо", "позивамо", "обратите", "обрате"],
+}
+OFFICIAL_DEFAULT_TYPE = "Informacija / Information"
+OFFICIAL_TOPICS = {
+    "Voda / Water": ["voda", "vodovod", "cistern", "pijać", "pijac", "вода", "водовод", "цистерн", "пијаћ"],
+    "Vazduh / Air": ["vazduh", "zagađ", "zagad", "ваздух", "загађ"],
+    "Evakuacija i prihvat / Evacuation & shelter": ["evaku", "prihvat", "smeštaj", "smestaj", "евак", "прихват", "смештај"],
+    "Bolnice i zdravstvena pomoć / Health services": ["dom zdravlja", "bolnic", "hitna pomo", "hitnoj pomo", "hitne pomo",
+                                            "hitnoj", "urgent", "lekar", "zdravstv", "дом здравља", "болниц",
+                                            "хитна помоћ", "хитној", "ургент", "лекар", "здравств"],
+    "Lekovi i hronični pacijenti / Medicines & chronic care": ["lekov", "lekova", "terapij", "insulin", "dijaliz", "hronič",
+                                                          "hronic", "kiseonik", "apotek", "recept", "лекови", "лекова",
+                                                          "терапиј", "инсулин", "дијализ", "хронич", "кисеоник",
+                                                          "апотек", "рецепт"],
+    "Krv / Blood": ["krv", "transfuz", "davaoc", "крв", "трансфуз", "даваоц"],
+    "Pomoć i donacije / Aid & donations": ["donac", "humanitar", "crveni krst", "prikuplj", "донац", "хуманитар",
+                                                 "црвени крст", "прикупљ"],
+    "Saobraćaj / Transport": ["saobraćaj", "saobracaj", "autobus", "zatvoren put", "obustav",
+                                       "саобраћај", "аутобус", "обустав"],
+    "Struja i gas / Power & gas": ["struj", "elektrodistrib", "isporuk", "gasa", "gasom", "gasovod", "grejanj",
+                                          "струј", "електродистриб", "испорук", "гаса", "гасом", "гасовод", "грејањ"],
+    "Psihološka pomoć / Mental health": ["psiholo", "психоло"],
+}
+OFFICIAL_AUDIENCE = {
+    "Barič": ["barič", "baric", "барич"],
+    "Obrenovac": ["obrenovac", "obrenovc", "обреновац", "обреновц"],
+    "Hronični pacijenti / Chronic patients": ["hronič", "hronic", "dijaliz", "insulin", "хронич", "дијализ", "инсулин"],
+    "Deca i škole / Children & schools": ["deca", "dece", "deci", "decu", "škol", "skol", "vrtić", "vrtic",
+                                          "деца", "деце", "деци", "децу", "школ", "вртић"],
+    "Davaoci i volonteri / Donors & volunteers": ["davaoc", "volonter", "даваоц", "волонтер"],
+}
+OFFICIAL_DEFAULT_AUDIENCE = "Svi građani / General public"
+OFFICIAL_STATUS = {
+    "Povučeno / Withdrawn": ["ukinut", "povučen", "povucen", "ponovo ispravn", "ispravna za piće", "bezbedna za piće",
+                             "prestaje", "укинут", "повучен", "поново исправн"],
+    "Ažurirano / Updated": ["ažurir", "azurir", "nove informacije", "izmenjen", "ажурир", "нове информације", "измењен"],
+}
+OFFICIAL_DEFAULT_STATUS = "Važi / Active"
 
 NEWS_HEADER = [
-    "Дата / Date", "Опубликовано / Published", "Издание / Outlet", "Тип источника / Source type",
-    "Заголовок (оригинал) / Headline (original)", "Кратко (RU)", "Summary (EN)",
-    "Тема / Topic", "Связано с NCD? / NCD-related?", "Призыв? / Call for support?",
-    "Ссылка / Link", "Найдено ботом / Found by bot", "Как найдено / Found via",
-    "Копия текста / Text copy", "Снимок в архиве / Wayback snapshot",
-    "Домен / Domain",
+    "Datum / Date", "Objavljeno / Published", "Medij / Outlet", "Tip izvora / Source type",
+    "Naslov (original) / Headline (original)", "Sažetak (SR)", "Summary (EN)",
+    "Tema / Topic", "Vezano za NCD? / NCD-related?", "Poziv za pomoć? / Call for support?",
+    "Link", "Pronašao bot / Found by bot", "Kako pronađeno / Found via",
+    "Kopija teksta / Text copy", "Snimak u arhivi / Wayback snapshot",
+    "Domen / Domain", "NCD ključne reči / NCD keywords",
 ]
 CALLS_HEADER = [
-    "Дата / Date", "Опубликовано / Published", "Кто призывает / Who",
-    "Заголовок (оригинал) / Headline (original)", "Что просят (RU)", "What is requested (EN)",
-    "Связано с NCD? / NCD-related?", "Ссылка / Link", "Найдено ботом / Found by bot",
+    "Datum / Date", "Objavljeno / Published", "Ko poziva / Who",
+    "Naslov (original) / Headline (original)", "Šta se traži (SR)", "What is requested (EN)",
+    "Vezano za NCD? / NCD-related?", "Link", "Pronašao bot / Found by bot",
 ]
-NEWS_TAB, CALLS_TAB, STATE_TAB = "Новости (бот)", "Призывы (бот)", "_bot_state"
-BY_OUTLET_TAB = "По изданиям (бот)"
+NEWS_TAB, CALLS_TAB, STATE_TAB = "Vesti (bot)", "Pozivi za pomoć (bot)", "_bot_state"
+OFFICIAL_TAB = "Zvanične preporuke (bot)"
+INSTITUTIONS_TAB = "Institucije (bot)"
+OFFICIAL_HEADER = [
+    "Datum / Date", "Objavljeno / Published", "Institucija / Institution", "Gde je objavljeno / Published by",
+    "Naslov (original) / Headline (original)", "Tip / Type", "Tema / Topic", "Kome je namenjeno / Audience",
+    "Status", "Sažetak (SR)", "Summary (EN)", "Link", "Snimak u arhivi / Wayback snapshot",
+    "Pronašao bot / Found by bot", "Proverio čovek / Checked by human",
+]
+INSTITUTIONS_HEADER = ["Institucija / Institution", "Uloga / Role", "Sajt / Website",
+                       "Bot prati sajt / Website monitored", "Prepoznaje se u medijima po rečima / Matched in media by"]
+BY_OUTLET_TAB = "Po medijima (bot)"
+BY_HOUR_TAB = "Po satima (bot)"     # таблица для графика: часы × издания
+BY_HOUR_TOP = 10                    # сколько изданий показывать отдельно, остальные — в «Ostali»
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 SEED_DIR = Path(__file__).resolve().parent / "seed"   # новости, собранные вручную до запуска бота
 
@@ -236,6 +326,98 @@ def norm_url(u: str) -> str:
     p = urlsplit(u)
     q = [(k, v) for k, v in parse_qsl(p.query) if not k.lower().startswith("utm_")]
     return urlunsplit((p.scheme, p.netloc.lower(), p.path.rstrip("/") or "/", urlencode(q), ""))
+
+
+# ---------------------------------------------------------------------------
+# NCD: ključne reči po grupama MKB-10 / NCD keywords by ICD-10 group
+# Tekst se prvo prevede u latinicu bez kvačica (č→c, š→s, ž→z, đ→dj), pa se traže
+# POČECI reči: "dijaliz" nalazi dijaliza, dijalizu, dijaliznih, ДИЈАЛИЗА...
+# Da dodate reč: dopišite je malim slovima, latinicom, bez kvačica.
+# ---------------------------------------------------------------------------
+NCD_TERMS = [
+    ("Dijabetes / Diabetes (E10–E14)",
+     ["dijabet", r"secern\w* bolest", "secer u krvi", "insulin", "inzulin", "glikemi", "hipoglikemi",
+      "hiperglikemi", "metformin", "glukometar", "diabet"]),
+    ("Hipertenzija / Hypertension (I10–I15)",
+     ["hiperten", r"povisen\w* (krvn\w* )?pritis", r"visok\w* (krvn\w* )?pritis", r"krvn\w* pritis",
+      "antihiperten", "hypertension", "high blood pressure"]),
+    ("Bolesti srca / Heart disease (I20–I25, I48, I50)",
+     ["srcan", "kardio", "infarkt", r"angin\w* pektoris", "aritmi", "fibrilacij", r"insuficijencij\w* srca",
+      "pejsmejker", "pacemaker", "stent", "bajpas", "antikoagul", "varfarin", "heart attack", "heart disease",
+      "heart failure", "cardiac", "cardiovascular"]),
+    ("Moždani udar / Stroke (I60–I69)",
+     [r"mozdan\w* udar", r"slog(a|om|u)?\b", "cerebrovaskular", "stroke"]),
+    ("Hronične bolesti pluća / Chronic respiratory (J40–J47)",
+     ["astm", r"hobp\b", r"hronicn\w* opstruktiv", "emfizem", "inhalator", "pumpic", r"koncentrator\w* kiseonik",
+      r"kiseonicn\w* (terapij|aparat|boc)", r"copd\b", "asthma"]),
+    ("Rak / Cancer (C00–D48)",
+     ["karcinom", "kancer", r"rak(a|u|om|ovi|ova)?\b", "tumor", "onkolo", "hemioterap", "radioterap", "malign",
+      "leukemi", "limfom", "metasta", "cancer", "oncolog", "chemotherap"]),
+    ("Bolesti bubrega i dijaliza / Kidney disease, dialysis (N18)",
+     ["dijaliz", "hemodijaliz", r"bubrezn\w* insuficij", r"bolest\w* bubreg", r"hronicn\w* bubre", "transplant",
+      "dialysis", "kidney"]),
+    ("Mentalno zdravlje / Mental health (F00–F99)",
+     [r"mentaln\w* zdrav", "depresij", "anksioz", r"ptsp\b", "posttraumat", "psihijatr", "psihoz", "shizofren",
+      "mental health", r"ptsd\b", "psychiatr"]),
+    ("Neurološke / Neurological (G20, G30, G35, G40)",
+     ["epilep", "demenc", "alchajmer", "alzheimer", "parkinson", r"multipl\w* skleroz", "dementia"]),
+    ("Hronične bolesti opšte / Chronic disease, general",
+     [r"hronicn\w* (bolesn|bolest|pacijent|terapij|oboljen|stanj)", "nezarazn", r"ncd\b", "noncommunicable",
+      "non-communicable", r"chronic (disease|patient|condition|illness)", "gojaznost", "obesity"]),
+]
+# Slabiji znak (lekovi, apoteke, terapija) → "Indirektno / Indirectly"
+NCD_WEAK = ["apotek", "lekov", r"lek(a|om)?\b", "recept", "terapij", "patronaz",
+            r"kucn\w* (poset|lecenj|neg)", "pharmac", "medication", "prescription"]
+
+_CYR = dict(zip("абвгдђежзијклљмнњопрстћуфхцчџш",
+                ["a", "b", "v", "g", "d", "dj", "e", "z", "z", "i", "j", "k", "l", "lj", "m", "n", "nj", "o", "p",
+                 "r", "s", "t", "c", "u", "f", "h", "c", "c", "dz", "s"]))
+_PLAIN = str.maketrans({"č": "c", "ć": "c", "š": "s", "ž": "z", "đ": "dj"})
+_NCD_RE = [(label, re.compile(r"\b(?:" + "|".join(frags) + r")\w*", re.I)) for label, frags in NCD_TERMS]
+_WEAK_RE = re.compile(r"\b(?:" + "|".join(NCD_WEAK) + r")\w*", re.I)
+
+
+def to_plain_latin(text: str) -> str:
+    """ЋИРИЛИЦА / latinica sa kvačicama → plain latin, lowercase."""
+    t = (text or "").lower()
+    return "".join(_CYR.get(ch, ch) for ch in t).translate(_PLAIN)
+
+
+def ncd_scan(text: str) -> tuple[dict[str, list[str]], list[str]]:
+    """Vraća {grupa: [pronađene reči]} i listu slabijih reči."""
+    t = to_plain_latin(text)
+    strong = {}
+    for label, rx in _NCD_RE:
+        words = sorted({m.group(0) for m in rx.finditer(t)})
+        if words:
+            strong[label] = words[:5]
+    weak = sorted({m.group(0) for m in _WEAK_RE.finditer(t)})[:5]
+    return strong, weak
+
+
+def ncd_decide(current: str, title: str, text: str, text_note: str) -> tuple[str, str]:
+    """Ključne reči u naslovu+tekstu → (vrednost NCD kolone, opis pronađenih reči).
+    Samo povećava: ako je čovek ili Claude već stavio "Da", ostaje "Da"."""
+    current = MIGRATE_LABELS.get(current, current)
+    s_title, w_title = ncd_scan(title)
+    s_text, w_text = ncd_scan(text) if text else ({}, [])
+    groups = {**s_text, **s_title}
+    parts = []
+    for label, words in groups.items():
+        where = "naslov / headline" if label in s_title else "tekst / text"
+        parts.append(f"{label}: {', '.join(words)} [{where}]")
+    weak = sorted(set(w_title) | set(w_text))
+    if groups:
+        value = "Da / Yes"
+    elif weak and current != "Da / Yes":
+        value = "Indirektno / Indirectly"
+        parts.append("slabiji znak / weak sign: " + ", ".join(weak[:5]))
+    else:
+        value = current if current in NCD_VALUES else "Ne / No"
+    if not parts:
+        parts.append("— nema / none")
+    parts.append(f"({text_note})")
+    return value, " ; ".join(parts)[:1000]
 
 
 def has_any(text: str, words: list[str]) -> bool:
@@ -368,7 +550,7 @@ def from_feeds() -> list[dict]:
     for name, url, stype in FEEDS:
         for e in read_feed(name, url):
             title, desc = clean(e.get("title")), clean(e.get("summary"))
-            if not matches(f"{title} {desc}", "event" if stype != "Тренды / Trends" else "place"):
+            if not matches(f"{title} {desc}", "event" if stype != "Trendovi / Trends" else "place"):
                 continue
             items.append(new_item(published=entry_time(e), outlet=name, source_type=stype,
                                   title=title, description=desc, link=e.get("link", ""),
@@ -428,7 +610,7 @@ def watch_pages(state: dict) -> tuple[list[dict], list[tuple[str, str]]]:
             if key in state["seen_urls"] or not matches(text, mode):
                 continue
             cand = new_item(outlet=name, source_type=stype, title=text, link=link,
-                            via=f"Страница / Page: {name}")
+                            via=f"Stranica / Page: {name}")
             if stype != AGGREGATOR and is_repeat(state, cand):
                 continue  # это издание уже писало то же самое — не открываем
             candidates.append(cand)
@@ -523,7 +705,7 @@ def from_sitemaps(state: dict) -> tuple[list[dict], list[dict]]:
                     continue
                 it = new_item(published=published, outlet=name, source_type=MEDIA,
                               title=clean(title), link=loc, domain=domain_of(loc),
-                              via=f"Карта сайта / Sitemap: {name}")
+                              via=f"Mapa sajta / Sitemap: {name}")
                 (ready if it["title"] else to_open).append(it)
     return ready, to_open
 
@@ -602,12 +784,13 @@ def save_copy(it: dict, found_at: datetime) -> None:
     while (folder / f"{base}.txt").exists():
         n += 1
         base = f"{when:%H%M}_{slugify(it['title'])}_{n}"
-    header = (f"Заголовок / Title: {it['title']}\n"
-              f"Издание / Outlet: {it['outlet']}\n"
-              f"Опубликовано / Published: {fmt(it['published'], '%Y-%m-%d %H:%M') or 'нет данных / n/a'}\n"
-              f"Сохранено / Saved: {found_at:%Y-%m-%d %H:%M} (Europe/Belgrade)\n"
-              f"Ссылка / URL: {it['link']}\n" + "-" * 60 + "\n\n")
-    (folder / f"{base}.txt").write_text(header + article_text(it["html"], it["link"]), encoding="utf-8")
+    header = (f"Naslov / Title: {it['title']}\n"
+              f"Medij / Outlet: {it['outlet']}\n"
+              f"Objavljeno / Published: {fmt(it['published'], '%Y-%m-%d %H:%M') or 'nema podataka / n/a'}\n"
+              f"Sačuvano / Saved: {found_at:%Y-%m-%d %H:%M} (Europe/Belgrade)\n"
+              f"Link / URL: {it['link']}\n" + "-" * 60 + "\n\n")
+    (folder / f"{base}.txt").write_text(header + (it.get("text") or article_text(it["html"], it["link"])),
+                                         encoding="utf-8")
     with gzip.open(folder / f"{base}.html.gz", "wt", encoding="utf-8") as f:
         f.write(it["html"])
     it["copy_path"] = str((folder / f"{base}.txt").relative_to(root))
@@ -632,18 +815,41 @@ def wayback(url: str) -> str:
     return ""
 
 
+def load_texts(items: list[dict]) -> None:
+    """Открывает статьи и достаёт полный текст (для NCD, Claude и архива)."""
+    targets = [it for it in items if it["link"] and not is_google_link(it["link"])]
+    need = [it for it in targets if not it["html"]][:MAX_ARCHIVE_FETCH]
+
+    def get(it):
+        try:
+            it["html"] = fetch(it["link"])
+        except Exception as exc:
+            log(f"[текст] не открылась {it['link']}: {exc.__class__.__name__}")
+    with cf.ThreadPoolExecutor(max_workers=8) as ex:
+        list(ex.map(get, need))
+    for it in items:
+        if it.get("html") and not it.get("text"):
+            try:
+                it["text"] = article_text(it["html"], it["link"])[:30000]
+            except Exception:
+                it["text"] = ""
+
+
+def apply_ncd(items: list[dict]) -> None:
+    for it in items:
+        text = it.get("text", "")
+        if text:
+            note = "provereno: ceo tekst / checked: full text"
+        elif is_google_link(it["link"]):
+            note = "samo naslov, Google News link / headline only"
+        else:
+            note = "samo naslov, tekst nije otvoren / headline only"
+        it["ncd"], it["ncd_words"] = ncd_decide(it.get("ncd", ""), f"{it['title']} {it['description']}", text, note)
+
+
 def archive_items(items: list[dict], found_at: datetime) -> None:
     targets = [it for it in items if it["link"] and not is_google_link(it["link"])]
     if ARCHIVE_DIR:
-        need = [it for it in targets if not it["html"]][:MAX_ARCHIVE_FETCH]
-
-        def get(it):
-            try:
-                it["html"] = fetch(it["link"])
-            except Exception as exc:
-                log(f"[копия] не открылась {it['link']}: {exc.__class__.__name__}")
-        with cf.ThreadPoolExecutor(max_workers=8) as ex:
-            list(ex.map(get, need))
         for it in targets:
             if it["html"]:
                 try:
@@ -663,28 +869,60 @@ def archive_items(items: list[dict], found_at: datetime) -> None:
 # Разбор: Claude API или ключевые слова
 # ===========================================================================
 
-PROMPT = """Ты помогаешь исследователю общественного здоровья. 12.12.2026 около 3:40 взорвался завод \
-«Prva iskra – Namenska» в Бариче (община Обреновац, Сербия). Исследователь изучает, как сохраняется помощь \
-пациентам с неинфекционными заболеваниями (NCD), а также собирает новости и призывы о помощи.
+PROMPT = """You help a public-health researcher. On 12 Dec 2026 at about 03:40 the explosives plant \
+"Prva iskra – Namenska" in Barič (Obrenovac municipality, Serbia) exploded. The researcher studies how care for \
+patients with noncommunicable diseases (NCD) continues, and collects news, official recommendations and calls for support.
 
-Материал:
-Источник: {outlet}
-Заголовок: {title}
-Анонс: {description}
+Item:
+Source: {outlet}
+Headline: {title}
+Teaser: {description}
 
-Ответь ТОЛЬКО JSON-объектом с ключами:
-"relevant": true, если материал о взрыве в Бариче и его последствиях, иначе false;
-"summary_ru": одно короткое предложение по-русски своими словами;
-"summary_en": то же по-английски;
-"topic": строго одно значение из {topics};
-"ncd": строго одно значение из {ncd} — «Да / Yes», если прямо о хронических пациентах, лекарствах, \
-инсулине, диализе, кислороде; «Косвенно / Indirectly», если о воде, свете, газе, отоплении, работе Дома \
-здоровья или пунктах эвакуации; иначе «Нет / No»;
-"is_call": true, если это публичный призыв о помощи (кровь, вещи, еда, вода, лекарства, волонтёры, деньги), иначе false;
-"who": кто призывает (организация или инициатива), если is_call, иначе "";
-"request_ru": что просят, коротко по-русски, если is_call, иначе "";
-"request_en": то же по-английски.
-Не придумывай фактов, которых нет в заголовке и анонсе."""
+Answer ONLY with a JSON object with keys:
+"relevant": true if the item is about the Barič explosion and its consequences, else false;
+"summary_ru": ONE short sentence in SERBIAN (Latin script), in your own words;
+"summary_en": the same sentence in English;
+"topic": exactly one value from {topics};
+"ncd": exactly one value from {ncd}: "Da / Yes" if directly about chronic patients, medicines, insulin, dialysis, \
+oxygen; "Indirektno / Indirectly" if about water, power, gas, heating, the Health Centre or shelters; else "Ne / No";
+"is_call": true if it is a public call for support (blood, goods, food, water, medicines, volunteers, money), else false;
+"who": who is calling (organisation or initiative) if is_call, else "";
+"request_ru": what is requested, short, in SERBIAN (Latin script), if is_call, else "";
+"request_en": the same in English;
+"official_type": if this is a message from an official body, exactly one of {otypes}, else "";
+"official_topics": list of topics from {otopics} (can be several), else [];
+"official_audience": list of audiences from {oaud}, else [];
+"official_status": exactly one of {ostatus} if it is an official message, else "".
+Do not invent facts that are not in the headline and teaser."""
+
+
+def find_institution(it: dict) -> str:
+    """Учреждение: для официального сайта — само; для СМИ — по упоминанию в заголовке/анонсе."""
+    if it["source_type"] == OFFICIAL:
+        for name, _role, site, _words in INSTITUTIONS:
+            if site and domain_of(site) == domain_of(it["link"]):
+                return name
+        return it["outlet"]
+    text = f"{it['title']} {it['description']}".lower()
+    found = [name for name, _r, _s, words in INSTITUTIONS if has_any(text, words)]
+    return "; ".join(found)
+
+
+def code_official(it: dict) -> None:
+    """Кодирует официальное сообщение по ключевым словам (Claude API может уточнить)."""
+    text = f"{it['title']} {it['description']}".lower()
+    it["off_type"] = next((k for k, w in OFFICIAL_TYPES.items() if has_any(text, w)), OFFICIAL_DEFAULT_TYPE)
+    it["off_topics"] = "; ".join(k for k, w in OFFICIAL_TOPICS.items() if has_any(text, w)) or "Ostalo / Other"
+    it["off_audience"] = "; ".join(k for k, w in OFFICIAL_AUDIENCE.items() if has_any(text, w)) \
+        or OFFICIAL_DEFAULT_AUDIENCE
+    it["off_status"] = next((k for k, w in OFFICIAL_STATUS.items() if has_any(text, w)), OFFICIAL_DEFAULT_STATUS)
+
+
+def is_official_message(it: dict) -> bool:
+    """С официального сайта — всегда; из СМИ — если назван орган и это не просто информация."""
+    if it["source_type"] == OFFICIAL:
+        return True
+    return bool(it.get("institution")) and it.get("off_type") != OFFICIAL_DEFAULT_TYPE
 
 
 def classify(items: list[dict]) -> list[dict]:
@@ -693,6 +931,8 @@ def classify(items: list[dict]) -> list[dict]:
         it["is_call"] = has_any(f"{it['title']} {it['description']}".lower(), CALL_WORDS)
         if it["is_call"]:
             it["who"] = it["outlet"]
+        it["institution"] = find_institution(it)
+        code_official(it)
 
     if not os.environ.get("ANTHROPIC_API_KEY"):
         return items
@@ -709,9 +949,13 @@ def classify(items: list[dict]) -> list[dict]:
             kept.append(it)
             continue
         prompt = PROMPT.format(outlet=it["outlet"], title=it["title"],
-                               description=it["description"][:1500],
+                               description=(it["description"] + "\n\n" + it.get("text", ""))[:3000],
                                topics=json.dumps(TOPICS, ensure_ascii=False),
-                               ncd=json.dumps(NCD_VALUES, ensure_ascii=False))
+                               ncd=json.dumps(NCD_VALUES, ensure_ascii=False),
+                               otypes=json.dumps(list(OFFICIAL_TYPES) + [OFFICIAL_DEFAULT_TYPE], ensure_ascii=False),
+                               otopics=json.dumps(list(OFFICIAL_TOPICS), ensure_ascii=False),
+                               oaud=json.dumps(list(OFFICIAL_AUDIENCE) + [OFFICIAL_DEFAULT_AUDIENCE], ensure_ascii=False),
+                               ostatus=json.dumps(list(OFFICIAL_STATUS) + [OFFICIAL_DEFAULT_STATUS], ensure_ascii=False))
         try:
             msg = client.messages.create(model=CLAUDE_MODEL, max_tokens=500,
                                          messages=[{"role": "user", "content": prompt}])
@@ -726,12 +970,24 @@ def classify(items: list[dict]) -> list[dict]:
             continue  # не про Барич — не записываем
         it["summary_ru"] = str(d.get("summary_ru", ""))[:500]
         it["summary_en"] = str(d.get("summary_en", ""))[:500]
-        it["topic"] = d.get("topic") if d.get("topic") in TOPICS else "Другое / Other"
-        it["ncd"] = d.get("ncd") if d.get("ncd") in NCD_VALUES else "Нет / No"
+        it["topic"] = d.get("topic") if d.get("topic") in TOPICS else "Ostalo / Other"
+        it["ncd"] = d.get("ncd") if d.get("ncd") in NCD_VALUES else "Ne / No"
         it["is_call"] = bool(d.get("is_call"))
         it["who"] = str(d.get("who", "")) or it["outlet"]
         it["request_ru"] = str(d.get("request_ru", ""))[:500]
         it["request_en"] = str(d.get("request_en", ""))[:500]
+        valid_types = list(OFFICIAL_TYPES) + [OFFICIAL_DEFAULT_TYPE]
+        if d.get("official_type") in valid_types:
+            it["off_type"] = d["official_type"]
+        tops = [t for t in (d.get("official_topics") or []) if t in OFFICIAL_TOPICS]
+        if tops:
+            it["off_topics"] = "; ".join(tops)
+        auds = [a for a in (d.get("official_audience") or [])
+                if a in OFFICIAL_AUDIENCE or a == OFFICIAL_DEFAULT_AUDIENCE]
+        if auds:
+            it["off_audience"] = "; ".join(auds)
+        if d.get("official_status") in list(OFFICIAL_STATUS) + [OFFICIAL_DEFAULT_STATUS]:
+            it["off_status"] = d["official_status"]
         kept.append(it)
     return kept
 
@@ -743,9 +999,27 @@ def fmt(dt: datetime | None, f: str) -> str:
 def news_row(it: dict, found: datetime) -> list[str]:
     return [fmt(it["published"], "%Y-%m-%d") or fmt(found, "%Y-%m-%d"), fmt(it["published"], "%H:%M"),
             it["outlet"], it["source_type"], it["title"], it["summary_ru"], it["summary_en"],
-            it["topic"], it["ncd"], "Да / Yes" if it["is_call"] else "Нет / No",
+            it["topic"], it["ncd"], "Da / Yes" if it["is_call"] else "Ne / No",
             it["link"], fmt(found, "%Y-%m-%d %H:%M"), it["via"],
-            it["copy_path"], it["wayback"], outlet_key(it)]
+            it["copy_path"], it["wayback"], outlet_key(it), it.get("ncd_words", "")]
+
+
+def official_row(it: dict, found: datetime) -> list[str]:
+    where = "Zvanični sajt / Official website" if it["source_type"] == OFFICIAL \
+        else f"Mediji / Media: {it['outlet']}"
+    return [fmt(it["published"], "%Y-%m-%d") or fmt(found, "%Y-%m-%d"), fmt(it["published"], "%H:%M"),
+            it.get("institution") or it["outlet"], where, it["title"],
+            it.get("off_type", ""), it.get("off_topics", ""), it.get("off_audience", ""), it.get("off_status", ""),
+            it["summary_ru"], it["summary_en"], it["link"], it["wayback"], fmt(found, "%Y-%m-%d %H:%M"), ""]
+
+
+def institutions_matrix() -> list[list[str]]:
+    monitored = {domain_of(u) for _n, u, t, _m in PAGES if t == OFFICIAL}
+    rows = [INSTITUTIONS_HEADER]
+    for name, role, site, words in INSTITUTIONS:
+        rows.append([name, role, site, "Da / Yes" if site and domain_of(site) in monitored else "Ne / No",
+                     ", ".join(words)])
+    return rows
 
 
 def call_row(it: dict, found: datetime) -> list[str]:
@@ -754,16 +1028,16 @@ def call_row(it: dict, found: datetime) -> list[str]:
             it["link"], fmt(found, "%Y-%m-%d %H:%M")]
 
 def clean_outlet(name: str) -> str:
-    name = re.sub(r"\s*\((блог|via)[^)]*\)\s*$", "", name or "")
+    name = re.sub(r"\s*\((блог|blog|via)[^)]*\)\s*$", "", name or "")
     return name.strip()
 
 
 def build_by_outlet(rows: list[list[str]]) -> list[list[str]]:
     """Лист «По изданиям»: колонка на каждое издание, материалы по времени."""
     i_date, i_time = 0, 1
-    i_out = NEWS_HEADER.index("Издание / Outlet")
-    i_title = NEWS_HEADER.index("Заголовок (оригинал) / Headline (original)")
-    i_dom = NEWS_HEADER.index("Домен / Domain")
+    i_out = NEWS_HEADER.index("Medij / Outlet")
+    i_title = NEWS_HEADER.index("Naslov (original) / Headline (original)")
+    i_dom = NEWS_HEADER.index("Domen / Domain")
     groups: dict[str, list[list[str]]] = {}
     for r in rows:
         r = list(r) + [""] * (len(NEWS_HEADER) - len(r))
@@ -771,7 +1045,7 @@ def build_by_outlet(rows: list[list[str]]) -> list[list[str]]:
             continue
         groups.setdefault(r[i_dom] or clean_outlet(r[i_out]), []).append(r)
     if not groups:
-        return [["Пока нет материалов / No items yet"]]
+        return [["Još nema članaka / No items yet"]]
     cols = []
     for key, rs in groups.items():
         rs.sort(key=lambda r: (r[i_date], r[i_time] or "99:99"))
@@ -783,12 +1057,46 @@ def build_by_outlet(rows: list[list[str]]) -> list[list[str]]:
     height = max(len(c[3]) for c in cols)
     matrix = [
         [c[1] for c in cols],
-        [f"Материалов / Items: {len(c[3])}" for c in cols],
-        [f"Первый / First: {c[0]}" for c in cols],
+        [f"Članaka / Items: {len(c[3])}" for c in cols],
+        [f"Prvi / First: {c[0]}" for c in cols],
         [c[2] for c in cols],
     ]
     for i in range(height):
         matrix.append([c[3][i] if i < len(c[3]) else "" for c in cols])
+    return matrix
+
+
+def build_by_hour(rows: list[list[str]]) -> list[list[str]]:
+    """Сколько статей каждое издание опубликовало за каждый час (для столбчатого графика)."""
+    i_date, i_time = 0, 1
+    i_out = NEWS_HEADER.index("Medij / Outlet")
+    i_dom = NEWS_HEADER.index("Domen / Domain")
+    names: dict[str, Counter] = {}
+    counts: dict[str, Counter] = {}
+    for r in rows:
+        r = list(r) + [""] * (len(NEWS_HEADER) - len(r))
+        if not r[i_date] or not r[i_time]:
+            continue
+        key = r[i_dom] or clean_outlet(r[i_out])
+        names.setdefault(key, Counter())[clean_outlet(r[i_out])] += 1
+        hour = f"{r[i_date][8:10]}.{r[i_date][5:7]} {r[i_time][:2]}h"
+        counts.setdefault(hour, Counter())[key] += 1
+    if not counts:
+        return [["Sat / Hour"] + [""] * BY_HOUR_TOP + ["Ostali / Other", "Ukupno / Total"]]
+    totals = Counter()
+    for c in counts.values():
+        totals.update(c)
+    top = [k for k, _ in totals.most_common(BY_HOUR_TOP)]
+    label = {k: names[k].most_common(1)[0][0] or k for k in top}
+    pad = BY_HOUR_TOP - len(top)                      # всегда одинаковое число колонок — для графика
+    header = (["Sat / Hour"] + [label[k] for k in top] + [""] * pad
+              + ["Ostali / Other", "Ukupno / Total"])
+    matrix = [header]
+    for hour in sorted(counts, key=lambda h: (h[3:5], h[0:2], h[6:8])):
+        c = counts[hour]
+        row = ([hour] + [c.get(k, 0) for k in top] + [0] * pad
+               + [sum(v for k, v in c.items() if k not in top), sum(c.values())])
+        matrix.append(row)
     return matrix
 
 
@@ -804,19 +1112,155 @@ def seed_rows(found_at: datetime) -> tuple[list[list[str]], list[list[str]]]:
             if link not in firsts:
                 firsts[link] = new_item(published=parse_any_time(f"{d}T{t}"), outlet=outlet,
                                         title=title, link=link, domain=domain_of(link))
+        load_texts(list(firsts.values()))
         archive_items(list(firsts.values()), found_at)
         for d, t, outlet, title, ru, en, topic, ncd, link in raw:
-            is_call = "Да / Yes" if topic.startswith("Призыв") else "Нет / No"
+            ncd = MIGRATE_LABELS.get(ncd, ncd)
+            is_call = "Da / Yes" if topic.startswith("Poziv") else "Ne / No"
             src = firsts[link]
             news.append([d, t, outlet, MEDIA, title, ru, en, topic, ncd, is_call, link,
-                         "вручную / manual", "Ручной сбор / Manual (Claude)",
+                         "ručno / manual", "Ručno prikupljeno / Manual (Claude)",
                          src["copy_path"], src["wayback"], domain_of(link)])
         for d, t, who, ru, en, ncd, link in json.loads(
                 (SEED_DIR / "calls_seed.json").read_text(encoding="utf-8")):
-            calls.append([d, t, who, "", ru, en, ncd, link, "вручную / manual"])
+            calls.append([d, t, who, "", ru, en, ncd, link, "ručno / manual"])
     except FileNotFoundError:
         pass
     return news, calls
+
+# --- Перевод уже записанных строк с русского на сербский (один раз) ---------
+MIGRATE_LABELS = {
+ "Дата / Date": "Datum / Date",
+ "Опубликовано / Published": "Objavljeno / Published",
+ "Издание / Outlet": "Medij / Outlet",
+ "Тип источника / Source type": "Tip izvora / Source type",
+ "Заголовок (оригинал) / Headline (original)": "Naslov (original) / Headline (original)",
+ "Кратко (RU)": "Sažetak (SR)",
+ "Тема / Topic": "Tema / Topic",
+ "Связано с NCD? / NCD-related?": "Vezano za NCD? / NCD-related?",
+ "Призыв? / Call for support?": "Poziv za pomoć? / Call for support?",
+ "Ссылка / Link": "Link",
+ "Найдено ботом / Found by bot": "Pronašao bot / Found by bot",
+ "Как найдено / Found via": "Kako pronađeno / Found via",
+ "Копия текста / Text copy": "Kopija teksta / Text copy",
+ "Снимок в архиве / Wayback snapshot": "Snimak u arhivi / Wayback snapshot",
+ "Домен / Domain": "Domen / Domain",
+ "Кто призывает / Who": "Ko poziva / Who",
+ "Что просят (RU)": "Šta se traži (SR)",
+ "Учреждение / Institution": "Institucija / Institution",
+ "Где опубликовано / Published by": "Gde je objavljeno / Published by",
+ "Тип / Type": "Tip / Type",
+ "Кому / Audience": "Kome je namenjeno / Audience",
+ "Статус / Status": "Status",
+ "Проверено человеком / Checked by human": "Proverio čovek / Checked by human",
+ "Роль / Role": "Uloga / Role",
+ "Сайт / Website": "Sajt / Website",
+ "Бот следит за сайтом / Website monitored": "Bot prati sajt / Website monitored",
+ "Узнаётся в СМИ по словам / Matched in media by": "Prepoznaje se u medijima po rečima / Matched in media by",
+ "СМИ / Media": "Mediji / Media",
+ "Официальный / Official": "Zvanični / Official",
+ "Агрегатор / Aggregator": "Agregator / Aggregator",
+ "Тренды / Trends": "Trendovi / Trends",
+ "Да / Yes": "Da / Yes",
+ "Нет / No": "Ne / No",
+ "Косвенно / Indirectly": "Indirektno / Indirectly",
+ "Взрыв и пострадавшие / Blast & casualties": "Eksplozija i povređeni / Blast & casualties",
+ "Эвакуация / Evacuation": "Evakuacija / Evacuation",
+ "Здравоохранение / Health services": "Zdravstvo / Health services",
+ "Вода, воздух, свет, газ / Utilities & environment": "Voda, vazduh, struja, gas / Utilities & environment",
+ "Призыв о помощи / Call for support": "Poziv za pomoć / Call for support",
+ "Официальные заявления / Official statements": "Zvanične izjave / Official statements",
+ "Причина и расследование / Cause & investigation": "Uzrok i istraga / Cause & investigation",
+ "Другое / Other": "Ostalo / Other",
+ "Опровержение / Denial": "Demanti / Denial",
+ "Предупреждение / Warning": "Upozorenje / Warning",
+ "Рекомендация / Recommendation": "Preporuka / Recommendation",
+ "Информация / Information": "Informacija / Information",
+ "Вода / Water": "Voda / Water",
+ "Воздух / Air": "Vazduh / Air",
+ "Эвакуация и приём / Evacuation & shelter": "Evakuacija i prihvat / Evacuation & shelter",
+ "Больницы и помощь / Health services": "Bolnice i zdravstvena pomoć / Health services",
+ "Лекарства и хронические / Medicines & chronic care": "Lekovi i hronični pacijenti / Medicines & chronic care",
+ "Кровь / Blood": "Krv / Blood",
+ "Помощь и пожертвования / Aid & donations": "Pomoć i donacije / Aid & donations",
+ "Транспорт и дороги / Transport": "Saobraćaj / Transport",
+ "Электричество и газ / Power & gas": "Struja i gas / Power & gas",
+ "Психологическая помощь / Mental health": "Psihološka pomoć / Mental health",
+ "Барич / Barič": "Barič",
+ "Обреновац / Obrenovac": "Obrenovac",
+ "Хронические пациенты / Chronic patients": "Hronični pacijenti / Chronic patients",
+ "Дети и школы / Children & schools": "Deca i škole / Children & schools",
+ "Доноры и волонтёры / Donors & volunteers": "Davaoci i volonteri / Donors & volunteers",
+ "Все жители / General public": "Svi građani / General public",
+ "Отменено / Withdrawn": "Povučeno / Withdrawn",
+ "Обновлено / Updated": "Ažurirano / Updated",
+ "Действует / Active": "Važi / Active",
+ "вручную / manual": "ručno / manual",
+ "Ручной сбор / Manual (Claude)": "Ručno prikupljeno / Manual (Claude)",
+ "Официальный сайт / Official website": "Zvanični sajt / Official website",
+ "Новости (бот)": "Vesti (bot)",
+ "Призывы (бот)": "Pozivi za pomoć (bot)",
+ "По изданиям (бот)": "Po medijima (bot)",
+ "Официальные рекомендации (бот)": "Zvanične preporuke (bot)",
+ "Учреждения (бот)": "Institucije (bot)"
+}
+MIGRATE_PARTS = {
+ "Страница / Page: ": "Stranica / Page: ",
+ "Карта сайта / Sitemap: ": "Mapa sajta / Sitemap: ",
+ "(блог / live blog)": "(blog / live blog)",
+ "Материалов / Items: ": "Članaka / Items: ",
+ "Первый / First: ": "Prvi / First: ",
+ "Пока нет материалов / No items yet": "Još nema članaka / No items yet",
+ "Заголовок / Title: ": "Naslov / Title: ",
+ "Сохранено / Saved: ": "Sačuvano / Saved: ",
+ "Ссылка / URL: ": "Link / URL: ",
+ "нет данных / n/a": "nema podataka / n/a"
+}
+OLD_TAB_NAMES = {
+ "Vesti (bot)": [
+  "Новости (бот)",
+  "News",
+  "News (bot)"
+ ],
+ "Pozivi za pomoć (bot)": [
+  "Призывы (бот)",
+  "Calls",
+  "Calls (bot)"
+ ],
+ "Po medijima (bot)": [
+  "По изданиям (бот)"
+ ],
+ "Zvanične preporuke (bot)": [
+  "Официальные рекомендации (бот)"
+ ],
+ "Institucije (bot)": [
+  "Учреждения (бот)"
+ ]
+}
+
+
+def _ru_to_sr_seed() -> dict:
+    try:
+        return json.loads((SEED_DIR / "ru_to_sr.json").read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+
+
+def migrate_rows(rows: list[list[str]]) -> list[list[str]]:
+    exact = {**MIGRATE_LABELS, **_ru_to_sr_seed()}
+    out = []
+    for row in rows:
+        new = []
+        for cell in row:
+            c = exact.get(cell, cell)
+            if c == cell and "; " in cell:   # несколько значений через «; »
+                c = "; ".join(exact.get(x, x) for x in cell.split("; "))
+            for old, nw in MIGRATE_PARTS.items():
+                if old in c:
+                    c = c.replace(old, nw)
+            new.append(c)
+        out.append(new)
+    return out
 
 # ===========================================================================
 # Хранилища
@@ -827,9 +1271,153 @@ class SheetStore:
         import gspread
         self.gspread = gspread
         self.sh = gspread.service_account_from_dict(json.loads(creds_json)).open_by_key(sheet_id)
+        self._rename_old_tabs()
         self.news = self._tab(NEWS_TAB, NEWS_HEADER)
         self.calls = self._tab(CALLS_TAB, CALLS_HEADER)
+        self.official = self._tab(OFFICIAL_TAB, OFFICIAL_HEADER)
         self.state = self._tab(STATE_TAB, ["url", "source"])
+        self._ensure_header(self.news, NEWS_HEADER)
+
+    def _ensure_header(self, ws, header):
+        """Дописывает новые колонки в заголовок, не трогая данные."""
+        row1 = ws.row_values(1)
+        if len(row1) >= len(header):
+            return
+        if ws.col_count < len(header):
+            ws.add_cols(len(header) - ws.col_count)
+        missing = header[len(row1):]
+        ws.update(values=[missing], range_name=f"{col_letter(len(row1))}1", value_input_option="RAW")
+        print(f"Лист «{ws.title}»: добавлены колонки {missing}")
+
+    def update_ncd(self, updates, i_ncd, i_kw):
+        if not updates:
+            return
+        data = []
+        for n, value, words in updates:
+            row = n + 2
+            data.append({"range": f"{col_letter(i_ncd)}{row}", "values": [[value]]})
+            data.append({"range": f"{col_letter(i_kw)}{row}", "values": [[words]]})
+        for k in range(0, len(data), 400):
+            self.news.batch_update(data[k:k + 400], value_input_option="RAW")
+
+    def _rename_old_tabs(self):
+        names = [ws.title for ws in self.sh.worksheets()]
+        for new, olds in OLD_TAB_NAMES.items():
+            if new in names:
+                continue
+            found = [self.sh.worksheet(o) for o in olds if o in names]
+            if found:
+                ws = max(found, key=lambda w: len(w.col_values(1)))   # берём лист, где больше строк
+                old_title = ws.title
+                ws.update_title(new)
+                print(f"Лист «{old_title}» переименован в «{new}»")
+
+    def migrate(self):
+        for ws in (self.news, self.calls, self.official):
+            vals = ws.get_all_values()
+            new = migrate_rows(vals)
+            if new != vals:
+                ws.update(values=new, range_name="A1", value_input_option="RAW")
+                print(f"Лист «{ws.title}»: строки переведены на сербский")
+
+    def write_by_hour(self, matrix):
+        rows, cols = len(matrix), max(len(r) for r in matrix)
+        try:
+            ws = self.sh.worksheet(BY_HOUR_TAB)
+        except self.gspread.WorksheetNotFound:
+            ws = self.sh.add_worksheet(title=BY_HOUR_TAB, rows=max(rows, 200), cols=max(cols, 15))
+        if ws.row_count < rows or ws.col_count < cols:
+            ws.resize(rows=max(rows, ws.row_count), cols=max(cols, ws.col_count))
+        ws.batch_clear(["A1:Z1000"])
+        # USER_ENTERED — чтобы числа были числами (для графика)
+        ws.update(values=matrix, range_name="A1", value_input_option="USER_ENTERED")
+        ws.freeze(rows=1)
+        self._ensure_hour_chart(ws)
+
+    def _ensure_hour_chart(self, ws):
+        """Один раз создаёт столбчатый график с накоплением (часы × издания)."""
+        meta = self.sh.fetch_sheet_metadata({"fields": "sheets(properties.sheetId,charts.chartId)"})
+        for sh in meta.get("sheets", []):
+            if sh["properties"]["sheetId"] == ws.id and sh.get("charts"):
+                return
+        sid = ws.id
+
+        def rng(c0, c1):
+            return {"sourceRange": {"sources": [{"sheetId": sid, "startRowIndex": 0, "endRowIndex": 1000,
+                                                 "startColumnIndex": c0, "endColumnIndex": c1}]}}
+        series = [{"series": rng(c, c + 1), "targetAxis": "LEFT_AXIS"} for c in range(1, BY_HOUR_TOP + 2)]
+        chart = {"addChart": {"chart": {
+            "spec": {
+                "title": "Broj članaka o eksploziji u Bariču po satu objavljivanja, po portalu",
+                "subtitle": "Articles about the Barič explosion per hour of publication, by outlet",
+                "basicChart": {
+                    "chartType": "COLUMN", "stackedType": "STACKED", "legendPosition": "TOP_LEGEND",
+                    "headerCount": 1,
+                    "axis": [{"position": "BOTTOM_AXIS", "title": "Sat objave / Hour of publication"},
+                             {"position": "LEFT_AXIS", "title": "Broj članaka / Articles"}],
+                    "domains": [{"domain": rng(0, 1)}],
+                    "series": series,
+                },
+            },
+            "position": {"overlayPosition": {"anchorCell": {"sheetId": sid, "rowIndex": 0,
+                                                            "columnIndex": BY_HOUR_TOP + 4},
+                                             "widthPixels": 1000, "heightPixels": 500}},
+        }}}
+        self.sh.batch_update({"requests": [chart]})
+        print("График «Po satima» создан")
+
+    def read_ncd(self):
+        try:
+            return self.sh.worksheet(NCD_TAB).get_all_values()
+        except self.gspread.WorksheetNotFound:
+            return []
+
+    def write_ncd(self, matrix):
+        created = False
+        try:
+            ws = self.sh.worksheet(NCD_TAB)
+        except self.gspread.WorksheetNotFound:
+            ws = self.sh.add_worksheet(title=NCD_TAB, rows=max(len(matrix) + 50, 300), cols=len(NCD_HEADER))
+            created = True
+        if ws.row_count < len(matrix):
+            ws.add_rows(len(matrix) - ws.row_count + 50)
+        if ws.col_count < len(NCD_HEADER):
+            ws.add_cols(len(NCD_HEADER) - ws.col_count)
+        ws.batch_clear([f"A1:{col_letter(len(NCD_HEADER) - 1)}{max(ws.row_count, len(matrix))}"])
+        ws.update(values=matrix, range_name="A1", value_input_option="RAW")
+        if created:
+            ws.freeze(rows=1)
+            reqs = []
+            for name, opts in NCD_CHOICES.items():
+                c = NCD_HEADER.index(name)
+                reqs.append({"setDataValidation": {
+                    "range": {"sheetId": ws.id, "startRowIndex": 1, "endRowIndex": 5000,
+                              "startColumnIndex": c, "endColumnIndex": c + 1},
+                    "rule": {"condition": {"type": "ONE_OF_LIST",
+                                           "values": [{"userEnteredValue": o} for o in opts]},
+                             "showCustomUi": True, "strict": False}}})
+            c0 = len(NCD_AUTO)
+            reqs.append({"repeatCell": {
+                "range": {"sheetId": ws.id, "startRowIndex": 0, "endRowIndex": 1,
+                          "startColumnIndex": c0, "endColumnIndex": len(NCD_HEADER)},
+                "cell": {"userEnteredFormat": {"backgroundColor": {"red": 1, "green": 0.95, "blue": 0.7},
+                                               "textFormat": {"bold": True}}},
+                "fields": "userEnteredFormat(backgroundColor,textFormat)"}})
+            self.sh.batch_update({"requests": reqs})
+            print("Лист «NCD vesti» создан")
+
+    def write_institutions(self, matrix):
+        try:
+            ws = self.sh.worksheet(INSTITUTIONS_TAB)
+        except self.gspread.WorksheetNotFound:
+            ws = self.sh.add_worksheet(title=INSTITUTIONS_TAB, rows=100, cols=len(INSTITUTIONS_HEADER))
+        ws.clear()
+        ws.update(values=matrix, range_name="A1", value_input_option="RAW")
+        ws.freeze(rows=1)
+
+    def save_official(self, rows):
+        if rows:
+            self.official.append_rows(rows, value_input_option="RAW")
 
     def _tab(self, title, header):
         try:
@@ -842,9 +1430,9 @@ class SheetStore:
 
     def load_state(self) -> dict:
         urls = self.state.col_values(1)[1:]
-        links = self.news.col_values(NEWS_HEADER.index("Ссылка / Link") + 1)[1:]
-        titles = self.news.col_values(NEWS_HEADER.index("Заголовок (оригинал) / Headline (original)") + 1)[1:]
-        keys = self.news.col_values(NEWS_HEADER.index("Домен / Domain") + 1)[1:]
+        links = self.news.col_values(NEWS_HEADER.index("Link") + 1)[1:]
+        titles = self.news.col_values(NEWS_HEADER.index("Naslov (original) / Headline (original)") + 1)[1:]
+        keys = self.news.col_values(NEWS_HEADER.index("Domen / Domain") + 1)[1:]
         by_outlet: dict[str, list[str]] = {}
         for k, t in zip(keys, titles):
             by_outlet.setdefault(k, []).append(norm_title(t))
@@ -885,7 +1473,52 @@ class CsvStore:
         folder.mkdir(parents=True, exist_ok=True)
         self.news = self._file(folder / "news.csv", NEWS_HEADER)
         self.calls = self._file(folder / "calls.csv", CALLS_HEADER)
+        self.official = self._file(folder / "official.csv", OFFICIAL_HEADER)
         self.state = self._file(folder / "seen.csv", ["url", "source"])
+
+    def migrate(self):
+        for path in (self.news, self.calls, self.official):
+            with path.open(newline="", encoding="utf-8-sig") as f:
+                vals = list(csv.reader(f))
+            new = migrate_rows(vals)
+            if new != vals:
+                with path.open("w", newline="", encoding="utf-8-sig") as f:
+                    csv.writer(f).writerows(new)
+
+    def read_ncd(self):
+        path = self.news.parent / "ncd.csv"
+        if not path.exists():
+            return []
+        with path.open(newline="", encoding="utf-8-sig") as f:
+            return list(csv.reader(f))
+
+    def write_ncd(self, matrix):
+        with (self.news.parent / "ncd.csv").open("w", newline="", encoding="utf-8-sig") as f:
+            csv.writer(f).writerows(matrix)
+
+    def update_ncd(self, updates, i_ncd, i_kw):
+        with self.news.open(newline="", encoding="utf-8-sig") as f:
+            rows = list(csv.reader(f))
+        rows[0] = list(NEWS_HEADER)
+        for n, value, words in updates:
+            r = rows[n + 1] + [""] * (len(NEWS_HEADER) - len(rows[n + 1]))
+            r[i_ncd], r[i_kw] = value, words
+            rows[n + 1] = r
+        with self.news.open("w", newline="", encoding="utf-8-sig") as f:
+            csv.writer(f).writerows(rows)
+
+    def write_by_hour(self, matrix):
+        with (self.news.parent / "by_hour.csv").open("w", newline="", encoding="utf-8-sig") as f:
+            csv.writer(f).writerows(matrix)
+
+    def write_institutions(self, matrix):
+        with (self.news.parent / "institutions.csv").open("w", newline="", encoding="utf-8-sig") as f:
+            csv.writer(f).writerows(matrix)
+
+    def save_official(self, rows):
+        if rows:
+            with self.official.open("a", newline="", encoding="utf-8-sig") as f:
+                csv.writer(f).writerows(rows)
 
     @staticmethod
     def _file(path, header):
@@ -902,9 +1535,9 @@ class CsvStore:
     def load_state(self) -> dict:
         urls = [r[0] for r in self._rows(self.state) if r]
         news = self._rows(self.news)
-        li = NEWS_HEADER.index("Ссылка / Link")
-        ti = NEWS_HEADER.index("Заголовок (оригинал) / Headline (original)")
-        di = NEWS_HEADER.index("Домен / Domain")
+        li = NEWS_HEADER.index("Link")
+        ti = NEWS_HEADER.index("Naslov (original) / Headline (original)")
+        di = NEWS_HEADER.index("Domen / Domain")
         by_outlet: dict[str, list[str]] = {}
         for r in news:
             if len(r) > di:
@@ -932,6 +1565,115 @@ class CsvStore:
                     csv.writer(f).writerows(rows)
 
 
+MAX_NCD_RECHECK = 40   # сколько старых статей перепроверять на NCD за запуск
+
+
+def recheck_old_ncd(store) -> None:
+    """Старые строки без колонки «NCD ključne reči»: читаем копию из архива или открываем ссылку."""
+    rows = store.all_news()
+    i_kw = NEWS_HEADER.index("NCD ključne reči / NCD keywords")
+    i_ncd = NEWS_HEADER.index("Vezano za NCD? / NCD-related?")
+    i_link, i_copy = NEWS_HEADER.index("Link"), NEWS_HEADER.index("Kopija teksta / Text copy")
+    i_title, i_sum = NEWS_HEADER.index("Naslov (original) / Headline (original)"), NEWS_HEADER.index("Sažetak (SR)")
+    todo = []
+    for n, r in enumerate(rows):
+        r = list(r) + [""] * (len(NEWS_HEADER) - len(r))
+        if not r[i_kw].strip() and (r[i_title] or r[i_link]):
+            todo.append((n, r))
+    if not todo:
+        return
+    opened = 0
+    updates = []
+    for n, r in todo:
+        text, note = "", "samo naslov / headline only"
+        copy = Path(ARCHIVE_DIR) / r[i_copy] if ARCHIVE_DIR and r[i_copy] else None
+        if copy and copy.exists():
+            text, note = copy.read_text(encoding="utf-8", errors="ignore"), "provereno: kopija iz arhive / checked: archived text"
+        elif r[i_link] and not is_google_link(r[i_link]) and opened < MAX_NCD_RECHECK:
+            opened += 1
+            try:
+                text = article_text(fetch(r[i_link]), r[i_link])[:30000]
+                note = "provereno: ceo tekst / checked: full text"
+            except requests.HTTPError:
+                note = "samo naslov, stranica ne postoji / headline only, page gone"
+            except Exception:
+                continue      # сеть/таймаут — попробуем в следующий запуск
+        elif r[i_link] and not is_google_link(r[i_link]):
+            continue          # ostaje za sledeći put
+        value, words = ncd_decide(r[i_ncd], f"{r[i_title]} {r[i_sum]}", text, note)
+        updates.append((n, value, words))
+    store.update_ncd(updates, i_ncd, i_kw)
+    print(f"NCD: перепроверено старых строк {len(updates)}, "
+          f"из них «Da» — {sum(1 for u in updates if u[1] == 'Da / Yes')}")
+
+
+def col_letter(i: int) -> str:
+    s = ""
+    i += 1
+    while i:
+        i, rem = divmod(i - 1, 26)
+        s = chr(65 + rem) + s
+    return s
+
+
+NCD_TAB = "NCD vesti (bot)"
+NCD_AUTO = ["Datum / Date", "Objavljeno / Published", "Medij / Outlet",
+            "Naslov (original) / Headline (original)", "Vezano za NCD? / NCD-related?",
+            "NCD grupa / NCD group", "NCD ključne reči / NCD keywords", "Sažetak (SR)", "Summary (EN)",
+            "Poziv za pomoć? / Call for support?", "Link", "Snimak u arhivi / Wayback snapshot"]
+# колонки, которые заполняет человек — бот их не трогает
+NCD_MANUAL = ["Proverio čovek / Checked by human", "Prekid NCD nege? / NCD care disrupted?",
+              "Šta je pogođeno / What was affected", "Šta je urađeno / Response", "Beleška / Note"]
+NCD_HEADER = NCD_AUTO + NCD_MANUAL
+NCD_CHOICES = {
+    "Proverio čovek / Checked by human": ["Da, NCD / Yes, NCD", "Ne, nije NCD / No, not NCD"],
+    "Prekid NCD nege? / NCD care disrupted?": ["Da / Yes", "Ne / No", "Rizik / Risk", "Nepoznato / Unknown"],
+    "Šta je pogođeno / What was affected": [
+        "Dijaliza / Dialysis", "Lekovi, insulin / Medicines, insulin", "Kiseonik / Oxygen",
+        "Pristup domu zdravlja / Access to primary care", "Voda, struja, gas / Water, power, gas",
+        "Evakuacija / Evacuation", "Mentalno zdravlje / Mental health", "Drugo / Other"],
+}
+
+
+def ncd_groups(words: str) -> str:
+    out = []
+    for part in (words or "").split(" ; "):
+        if ":" in part and not part.startswith(("slabiji", "(")):
+            out.append(part.split(" / ")[0].strip())
+    return "; ".join(dict.fromkeys(out))
+
+
+def build_ncd(news_rows: list[list[str]], old: list[list[str]]) -> list[list[str]]:
+    """Только новости с NCD «Da» или «Indirektno», новые сверху; ручные колонки сохраняются по ссылке."""
+    idx = {h: NEWS_HEADER.index(h) for h in NEWS_HEADER}
+    keep = {}
+    if old:
+        li = NCD_HEADER.index("Link")
+        for r in old[1:]:
+            r = list(r) + [""] * (len(NCD_HEADER) - len(r))
+            if r[li] and any(r[len(NCD_AUTO):]):
+                keep[r[li]] = r[len(NCD_AUTO):len(NCD_HEADER)]
+    rows, seen = [], set()
+    for r in news_rows:
+        r = list(r) + [""] * (len(NEWS_HEADER) - len(r))
+        ncd = MIGRATE_LABELS.get(r[idx["Vezano za NCD? / NCD-related?"]], r[idx["Vezano za NCD? / NCD-related?"]])
+        link = r[idx["Link"]]
+        if ncd not in ("Da / Yes", "Indirektno / Indirectly") or link in seen:
+            continue
+        seen.add(link)
+        kw = r[idx["NCD ključne reči / NCD keywords"]]
+        auto = [r[idx["Datum / Date"]], r[idx["Objavljeno / Published"]], clean_outlet(r[idx["Medij / Outlet"]]),
+                r[idx["Naslov (original) / Headline (original)"]], ncd, ncd_groups(kw), kw,
+                r[idx["Sažetak (SR)"]], r[idx["Summary (EN)"]], r[idx["Poziv za pomoć? / Call for support?"]],
+                link, r[idx["Snimak u arhivi / Wayback snapshot"]]]
+        rows.append(auto + keep.pop(link, [""] * len(NCD_MANUAL)))
+    rows.sort(key=lambda x: (x[0], x[1]), reverse=True)
+    rows.sort(key=lambda x: x[4] != "Da / Yes")          # сначала «Da», внутри — новые сверху
+    for link, manual in keep.items():                    # ручные заметки не теряем никогда
+        rows.append([""] * 10 + [link, ""] + manual)
+    return [NCD_HEADER] + rows
+
+
 def open_store():
     creds, sheet_id = os.environ.get("GOOGLE_CREDENTIALS"), os.environ.get("SHEET_ID")
     if creds and sheet_id:
@@ -944,6 +1686,10 @@ def open_store():
 
 def main() -> int:
     store = open_store()
+    try:
+        store.migrate()
+    except Exception as exc:
+        log(f"[предупреждение] перевод старых строк не удался: {exc}")
     if store.is_empty():
         seed_news, seed_calls = seed_rows(datetime.now(TZ))
         if seed_news or seed_calls:
@@ -981,7 +1727,7 @@ def main() -> int:
         if key in state["seen_urls"]:
             continue
         state["seen_urls"].add(key)
-        if it["via"].startswith("Страница"):
+        if it["via"].startswith("Stranica"):
             remember.append((key, it["outlet"]))   # не открывать повторно
         if it["published"] and it["published"] < START:
             continue
@@ -990,17 +1736,39 @@ def main() -> int:
         remember_title(state, it)
         new.append(it)
 
+    load_texts(new)
     new = classify(new)
+    apply_ncd(new)
     archive_items(new, found_at)
     news_rows = [news_row(it, found_at) for it in new]
     call_rows = [call_row(it, found_at) for it in new if it["is_call"]]
     store.save(news_rows, call_rows, remember)
+    official_rows = [official_row(it, found_at) for it in new if is_official_message(it)]
+    try:
+        recheck_old_ncd(store)
+    except Exception as exc:
+        log(f"[предупреждение] проверка старых строк на NCD: {exc}")
+    store.save_official(official_rows)
+    try:
+        store.write_institutions(institutions_matrix())
+    except Exception as exc:
+        log(f"[предупреждение] лист «Учреждения» не обновился: {exc}")
+    try:
+        store.write_ncd(build_ncd(store.all_news(), store.read_ncd()))
+    except Exception as exc:
+        log(f"[предупреждение] лист «NCD vesti» не обновился: {exc}")
+    try:
+        all_news = store.all_news()
+        store.write_by_hour(build_by_hour(all_news))
+    except Exception as exc:
+        log(f"[предупреждение] лист «Po satima» не обновился: {exc}")
     try:
         store.write_by_outlet(build_by_outlet(store.all_news()))
     except Exception as exc:
         log(f"[предупреждение] лист «По изданиям» не обновился: {exc}")
 
-    print(f"Новых материалов: {len(news_rows)}, из них призывов: {len(call_rows)}")
+    print(f"Новых материалов: {len(news_rows)}, из них призывов: {len(call_rows)}, "
+          f"официальных сообщений: {len(official_rows)}")
     for it in new[:15]:
         print(f"  {fmt(it['published'], '%H:%M') or '--:--'} | {it['outlet']} | {it['title'][:90]}")
     return 0
