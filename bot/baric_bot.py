@@ -1422,6 +1422,9 @@ def lead_of(it: dict) -> str:
 def excerpt(text: str, title: str, limit: int = 300) -> str:
     """Kratak izvod iz teksta (kad nema Claude API ključa): prve rečenice posle naslova."""
     t = re.sub(r"(?i)podeli vest|podijeli|слушај вест|slušaj vest|беоинфо вести", " ", text or "")
+    m = re.search(r"\b[A-ZČĆŠŽĐА-Ш]{4,}(?:\s[A-ZČĆŠŽĐА-Ш]{2,})?\s+[-–—]\s+", t[:600])
+    if m:                                   # agencijski "OBRENOVAC - ": vest počinje tu (pre su linkovi)
+        t = t[m.end():]
     t = _DATE_WORD.sub(" ", _DATE_TXT.sub(" ", re.sub(r"\s+", " ", t))).strip()
     head = (title or "").lower()[:20]
     sents = re.split(r"(?<=[.!?])\s+", t)
@@ -1507,6 +1510,7 @@ def derive_official(rows: list[dict]) -> list[dict]:
         r["Kompletnost zapisa / Record completeness"] = (
             "Nekompletan / Incomplete: " + "; ".join(issues)) if issues else "Kompletan / Complete"
     group_reposts(rows)
+    adopt_official_heads(rows)
     # Zamenjuje poruku: ista institucija + ista tema (voda, vazduh, povređeni), prethodna objava po vremenu
     def when(r):
         return f"{r.get('Datum / Date', '')} {r.get('Objavljeno / Published') or r.get('Pronašao bot / Found by bot', '')[11:16]}"
@@ -1540,6 +1544,49 @@ _STOP = {"batut", "institut", "objavio", "objavila", "izdao", "izdala", "preporu
 
 def _words(t: str) -> set[str]:
     return {w for w in re.findall(r"\w{4,}", fix_homoglyphs(t).lower()) if w not in _STOP}
+
+
+def adopt_official_heads(rows: list[dict]) -> None:
+    """Zvanična objava (npr. Batut) + mediji koji na nju linkuju: zvanična postaje glavna u grupi.
+    Ako bot nije mogao da otvori zvanični sajt, naslov i sažetak uzima iz medija (uz oznaku)."""
+    O = "Originalni URL institucije / Institution's original URL"
+    by_id = {r["ID"]: r for r in rows}
+    for off in [r for r in rows if r.get("Gde je objavljeno / Published by", "").startswith("Zvanični")]:
+        link = norm_url(off.get("Link", ""))
+        media = [r for r in rows if r is not off and norm_url(r.get(O, "")) == link]
+        if not media:
+            continue
+        src = media[0]
+        if off.get("Naslov (original) / Headline (original)", "") in ("", off.get("Ko je izdao / Issued by", "")):
+            off["Naslov (original) / Headline (original)"] = \
+                src["Naslov (original) / Headline (original)"] + " [naslov iz medija / headline from media]"
+            if not off.get("Sažetak (SR)"):
+                off["Sažetak (SR)"] = re.sub(r"\s*\[(anons|izvod iz teksta)\]$", "", src.get("Sažetak (SR)", "")) \
+                    + " [iz medija / from media]"
+            for k in ("Tema / Topic", "Tip / Type", "Kome je namenjeno / Audience", "Područje / Area"):
+                if off.get(k) in ("", "Ostalo / Other", "Informacija / Information", OFFICIAL_DEFAULT_AUDIENCE):
+                    off[k] = src.get(k, off.get(k, ""))
+            if "stranica se nije otvorila" not in off.get("Kompletnost zapisa / Record completeness", ""):
+                off["Kompletnost zapisa / Record completeness"] = (
+                    "Nekompletan / Incomplete: zvanična stranica se nije otvorila botu, naslov i sažetak iz medija / "
+                    "official page not reachable, headline and summary from media")
+        # glavna grupe medija → zvanična objava
+        head_id = src.get("Ista poruka kao / Same message as") or src["ID"]
+        head = by_id.get(head_id)
+        if not head or head is off:
+            continue
+        members = [r for r in rows if r.get("Ista poruka kao / Same message as") == head_id] + [head]
+        outlets = []
+        for r in members:
+            r["Ista poruka kao / Same message as"] = off["ID"]
+            outlets.append(r.get("Gde je objavljeno / Published by", "").split(": ", 1)[-1])
+        head["Broj prenosa u medijima / Media pickups"] = ""
+        head["Mediji koji su preneli / Outlets that reported it"] = ""
+        off["Broj prenosa u medijima / Media pickups"] = str(len(members))
+        off["Mediji koji su preneli / Outlets that reported it"] = "; ".join(dict.fromkeys(outlets))
+        tops = [t for r in [off] + members for t in r.get("Tema / Topic", "").split("; ") if t and t != "Ostalo / Other"]
+        if tops:
+            off["Tema / Topic"] = "; ".join(dict.fromkeys(tops))
 
 
 def group_reposts(rows: list[dict]) -> None:
@@ -1626,7 +1673,9 @@ def merge_official(old_table: list[list[str]], new_rows: list[dict]) -> list[lis
     for r in rows:                                # loš sažetak → prazno, pa ga bot ponovo uzme
         sz = r.get("Sažetak (SR)", "")
         head = to_plain_latin(r.get("Naslov (original) / Headline (original)", ""))[:25]
-        if (is_generic_lead(sz) or "podeli vest" in sz.lower() or "podijeli" in sz.lower()
+        mixed = any(_LAT.search(w) and _CYR_ANY.search(w) for w in re.findall(r"\w+", sz))
+        dateline = re.search(r".{20,}\b[A-ZČĆŠŽĐ]{4,}\s+[-–—]\s+", sz[:400]) is not None   # sažetak počeo pre "GRAD - "
+        if (mixed or dateline or is_generic_lead(sz) or "podeli vest" in sz.lower() or "podijeli" in sz.lower()
                 or (head and to_plain_latin(fix_homoglyphs(sz)).startswith(head))):
             r["Sažetak (SR)"] = ""
     fill_missing(rows)
