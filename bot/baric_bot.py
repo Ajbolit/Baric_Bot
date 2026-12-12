@@ -96,6 +96,16 @@ PAGES = [
     ("Vlada Republike Srbije", "https://www.srbija.gov.rs", OFFICIAL, "place"),
     ("Grad Beograd", "https://www.beograd.rs", OFFICIAL, "place"),
     ("Crveni krst Srbije", "https://www.redcross.org.rs", OFFICIAL, "place"),
+    ("Srbijagas", "https://www.srbijagas.com", OFFICIAL, "place"),
+    ("Ministarstvo zaštite životne sredine", "https://www.ekologija.gov.rs", OFFICIAL, "place"),
+    ("Agencija za zaštitu životne sredine (SEPA)", "https://www.sepa.gov.rs", OFFICIAL, "place"),
+    ("RHMZ", "https://www.hidmet.gov.rs", OFFICIAL, "place"),
+    ("Ministarstvo odbrane", "https://www.mod.gov.rs", OFFICIAL, "place"),
+    ("RFZO", "https://www.rfzo.rs", OFFICIAL, "place"),
+    ("ALIMS", "https://www.alims.gov.rs", OFFICIAL, "place"),
+    ("Ministarstvo prosvete", "https://prosveta.gov.rs", OFFICIAL, "place"),
+    ("Predsednik Republike", "https://www.predsednik.rs", OFFICIAL, "place"),
+    ("Institut za transfuziju krvi Srbije", "https://www.nbti.org.rs", OFFICIAL, "place"),
     # агрегатор почти всех сербских СМИ
     ("Naslovi.net", "https://naslovi.net", AGGREGATOR, "event"),
     # СМИ
@@ -179,7 +189,7 @@ INSTITUTIONS = [
      "https://www.bvk.rs", ["vodovod", "водовод", "bvk"]),
     ("Elektrodistribucija Srbije", "Snabdevanje strujom / Power distribution",
      "https://elektrodistribucija.rs", ["elektrodistribucij", "електродистрибуциј", "elektroprivred", "електропривред"]),
-    ("Srbijagas", "Snabdevanje gasom / Gas supply", "", ["srbijagas", "србијагас"]),
+    ("Srbijagas", "Snabdevanje gasom / Gas supply", "https://www.srbijagas.com", ["srbijagas", "србијагас"]),
     ("Vlada Republike Srbije", "Vlada / Government",
      "https://www.srbija.gov.rs", ["vlada", "влада"]),
     ("Grad Beograd", "Grad Beograd / City of Belgrade",
@@ -188,6 +198,30 @@ INSTITUTIONS = [
      "https://www.nbti.org.rs", ["transfuzij", "трансфузиј"]),
     ("Crveni krst", "Pomoć, punktovi za prikupljanje / Red Cross",
      "https://www.redcross.org.rs", ["crveni krst", "црвени крст"]),
+    ("Gradski zavod za hitnu medicinsku pomoć Beograd", "Hitna pomoć / Emergency medical service",
+     "", ["hitna pomoć", "hitna pomoc", "хитна помоћ", "zavod za hitnu", "завод за хитну"]),
+    ("Ministarstvo zaštite životne sredine", "Životna sredina, zagađenje / Ministry of Environmental Protection",
+     "https://www.ekologija.gov.rs", ["ministarstvo zaštite životne", "министарство заштите животне",
+                                       "ministarka zaštite životne", "министарка заштите животне"]),
+    ("Agencija za zaštitu životne sredine (SEPA)", "Kvalitet vazduha / Environmental Protection Agency, air quality",
+     "https://www.sepa.gov.rs", ["agencija za zaštitu životne", "агенција за заштиту животне", " sepa",
+                                  "kvalitet vazduha", "квалитет ваздуха"]),
+    ("Republički hidrometeorološki zavod (RHMZ)", "Vetar, širenje dima / Hydrometeorological Service",
+     "https://www.hidmet.gov.rs", ["rhmz", "рхмз", "hidrometeorolo", "хидрометеоролош"]),
+    ("Ministarstvo odbrane", "Namenska industrija, fabrika / Ministry of Defence (defence industry)",
+     "https://www.mod.gov.rs", ["ministarstvo odbrane", "министарство одбране", "ministar odbrane", "министар одбране"]),
+    ("Republički fond za zdravstveno osiguranje (RFZO)", "Lekovi, recepti, osiguranje / Health Insurance Fund",
+     "https://www.rfzo.rs", ["rfzo", "рфзо", "fond za zdravstveno", "фонд за здравствено"]),
+    ("Agencija za lekove i medicinska sredstva (ALIMS)", "Lekovi / Medicines Agency",
+     "https://www.alims.gov.rs", ["alims", "алимс", "agencija za lekove", "агенција за лекове"]),
+    ("Ministarstvo prosvete", "Škole, nastava / Ministry of Education",
+     "https://prosveta.gov.rs", ["ministarstvo prosvete", "министарство просвете"]),
+    ("Gradski centar za socijalni rad Beograd", "Socijalna pomoć, ugroženi / Social welfare centre",
+     "", ["centar za socijalni rad", "центар за социјални рад"]),
+    ("Tužilaštvo", "Istraga / Prosecutor's office, investigation",
+     "", ["tužilaštv", "tuzilastv", "тужилашт"]),
+    ("Predsednik Republike", "Izjave predsednika / President of the Republic",
+     "https://www.predsednik.rs", ["predsednik republike", "председник републике", "vučić", "вучић"]),
 ]
 
 # --- Кодирование официальных сообщений --------------------------------------
@@ -597,13 +631,22 @@ def watch_pages(state: dict) -> tuple[list[dict], list[tuple[str, str]]]:
     for (name, url, stype, mode), links in results:
         if not links:
             continue
-        if mode == "all_new" and name not in state["baselined"]:
-            # первый запуск: запоминаем, что уже есть, ничего не пишем
-            for link, _ in links:
-                remember.append((norm_url(link), name))
-            remember.append((f"__baseline__:{name}", name))
-            state["baselined"].add(name)
-            log(f"[база] {name}: запомнено {len(links)} ссылок")
+        if mode == "all_new" and (name not in state["baselined"] or name not in state["rechecked"]):
+            # первый раз: старые ссылки запоминаем, но объявления про Барич/взрыв всё равно открываем
+            # (дата потом отсеет всё, что раньше 12.12 03:00)
+            for link, text in links:
+                key = norm_url(link)
+                if matches(text, "place") and key not in state["news_links"]:
+                    candidates.append(new_item(outlet=name, source_type=stype, title=text, link=link,
+                                               via=f"Stranica / Page: {name}", recheck=True))
+                elif name not in state["baselined"]:
+                    remember.append((key, name))
+            if name not in state["baselined"]:
+                remember.append((f"__baseline__:{name}", name))
+                state["baselined"].add(name)
+            remember.append((f"__recheck__:{name}", name))
+            state["rechecked"].add(name)
+            log(f"[база] {name}: проверено {len(links)} ссылок")
             continue
         for link, text in links:
             key = norm_url(link)
@@ -910,7 +953,7 @@ def find_institution(it: dict) -> str:
 
 def code_official(it: dict) -> None:
     """Кодирует официальное сообщение по ключевым словам (Claude API может уточнить)."""
-    text = f"{it['title']} {it['description']}".lower()
+    text = f"{it['title']} {it['description']} {it.get('text', '')[:1500]}".lower()
     it["off_type"] = next((k for k, w in OFFICIAL_TYPES.items() if has_any(text, w)), OFFICIAL_DEFAULT_TYPE)
     it["off_topics"] = "; ".join(k for k, w in OFFICIAL_TOPICS.items() if has_any(text, w)) or "Ostalo / Other"
     it["off_audience"] = "; ".join(k for k, w in OFFICIAL_AUDIENCE.items() if has_any(text, w)) \
@@ -1068,18 +1111,35 @@ def build_by_outlet(rows: list[list[str]]) -> list[list[str]]:
 
 def build_by_hour(rows: list[list[str]]) -> list[list[str]]:
     """Сколько статей каждое издание опубликовало за каждый час (для столбчатого графика)."""
-    i_date, i_time = 0, 1
     i_out = NEWS_HEADER.index("Medij / Outlet")
     i_dom = NEWS_HEADER.index("Domen / Domain")
-    names: dict[str, Counter] = {}
-    counts: dict[str, Counter] = {}
+    pairs = []
     for r in rows:
         r = list(r) + [""] * (len(NEWS_HEADER) - len(r))
-        if not r[i_date] or not r[i_time]:
+        pairs.append((r[0], r[1], r[i_dom] or clean_outlet(r[i_out]), clean_outlet(r[i_out])))
+    return hour_matrix(pairs)
+
+
+def build_official_by_hour(rows: list[list[str]]) -> list[list[str]]:
+    """Сколько сообщений каждое учреждение опубликовало за каждый час."""
+    i_inst = OFFICIAL_HEADER.index("Institucija / Institution")
+    pairs = []
+    for r in rows:
+        r = list(r) + [""] * (len(OFFICIAL_HEADER) - len(r))
+        for inst in [x.strip() for x in r[i_inst].split(";") if x.strip()] or ["?"]:
+            pairs.append((r[0], r[1], inst, inst))
+    return hour_matrix(pairs)
+
+
+def hour_matrix(pairs) -> list[list[str]]:
+    """pairs: (дата, время, ключ, подпись) → часы × топ-10 + Ostali + Ukupno."""
+    names: dict[str, Counter] = {}
+    counts: dict[str, Counter] = {}
+    for date, time_, key, name in pairs:
+        if not date or not time_:
             continue
-        key = r[i_dom] or clean_outlet(r[i_out])
-        names.setdefault(key, Counter())[clean_outlet(r[i_out])] += 1
-        hour = f"{r[i_date][8:10]}.{r[i_date][5:7]} {r[i_time][:2]}h"
+        names.setdefault(key, Counter())[name] += 1
+        hour = f"{date[8:10]}.{date[5:7]} {time_[:2]}h"
         counts.setdefault(hour, Counter())[key] += 1
     if not counts:
         return [["Sat / Hour"] + [""] * BY_HOUR_TOP + ["Ostali / Other", "Ukupno / Total"]]
@@ -1320,21 +1380,38 @@ class SheetStore:
                 ws.update(values=new, range_name="A1", value_input_option="RAW")
                 print(f"Лист «{ws.title}»: строки переведены на сербский")
 
-    def write_by_hour(self, matrix):
+    def all_official(self):
+        return self.official.get_all_values()[1:]
+
+    def write_table(self, tab, matrix, freeze=1):
         rows, cols = len(matrix), max(len(r) for r in matrix)
         try:
-            ws = self.sh.worksheet(BY_HOUR_TAB)
+            ws = self.sh.worksheet(tab)
         except self.gspread.WorksheetNotFound:
-            ws = self.sh.add_worksheet(title=BY_HOUR_TAB, rows=max(rows, 200), cols=max(cols, 15))
+            ws = self.sh.add_worksheet(title=tab, rows=max(rows + 50, 200), cols=max(cols, 15))
+        if ws.row_count < rows or ws.col_count < cols:
+            ws.resize(rows=max(rows, ws.row_count), cols=max(cols, ws.col_count))
+        ws.clear()
+        ws.update(values=matrix, range_name="A1", value_input_option="RAW")
+        ws.freeze(rows=freeze)
+
+    def write_by_hour(self, matrix, tab=BY_HOUR_TAB,
+                      title="Broj članaka o eksploziji u Bariču po satu objavljivanja, po portalu",
+                      subtitle="Articles about the Barič explosion per hour of publication, by outlet"):
+        rows, cols = len(matrix), max(len(r) for r in matrix)
+        try:
+            ws = self.sh.worksheet(tab)
+        except self.gspread.WorksheetNotFound:
+            ws = self.sh.add_worksheet(title=tab, rows=max(rows, 200), cols=max(cols, 15))
         if ws.row_count < rows or ws.col_count < cols:
             ws.resize(rows=max(rows, ws.row_count), cols=max(cols, ws.col_count))
         ws.batch_clear(["A1:Z1000"])
         # USER_ENTERED — чтобы числа были числами (для графика)
         ws.update(values=matrix, range_name="A1", value_input_option="USER_ENTERED")
         ws.freeze(rows=1)
-        self._ensure_hour_chart(ws)
+        self._ensure_hour_chart(ws, title, subtitle)
 
-    def _ensure_hour_chart(self, ws):
+    def _ensure_hour_chart(self, ws, title, subtitle):
         """Один раз создаёт столбчатый график с накоплением (часы × издания)."""
         meta = self.sh.fetch_sheet_metadata({"fields": "sheets(properties.sheetId,charts.chartId)"})
         for sh in meta.get("sheets", []):
@@ -1348,13 +1425,13 @@ class SheetStore:
         series = [{"series": rng(c, c + 1), "targetAxis": "LEFT_AXIS"} for c in range(1, BY_HOUR_TOP + 2)]
         chart = {"addChart": {"chart": {
             "spec": {
-                "title": "Broj članaka o eksploziji u Bariču po satu objavljivanja, po portalu",
-                "subtitle": "Articles about the Barič explosion per hour of publication, by outlet",
+                "title": title,
+                "subtitle": subtitle,
                 "basicChart": {
                     "chartType": "COLUMN", "stackedType": "STACKED", "legendPosition": "TOP_LEGEND",
                     "headerCount": 1,
                     "axis": [{"position": "BOTTOM_AXIS", "title": "Sat objave / Hour of publication"},
-                             {"position": "LEFT_AXIS", "title": "Broj članaka / Articles"}],
+                             {"position": "LEFT_AXIS", "title": "Broj / Count"}],
                     "domains": [{"domain": rng(0, 1)}],
                     "series": series,
                 },
@@ -1364,7 +1441,7 @@ class SheetStore:
                                              "widthPixels": 1000, "heightPixels": 500}},
         }}}
         self.sh.batch_update({"requests": [chart]})
-        print("График «Po satima» создан")
+        print(f"График на листе «{ws.title}» создан")
 
     def read_ncd(self):
         try:
@@ -1436,8 +1513,11 @@ class SheetStore:
         by_outlet: dict[str, list[str]] = {}
         for k, t in zip(keys, titles):
             by_outlet.setdefault(k, []).append(norm_title(t))
-        return {"seen_urls": {u for u in urls if not u.startswith("__baseline__:")} | {norm_url(l) for l in links if l},
+        news_links = {norm_url(l) for l in links if l}
+        return {"seen_urls": {u for u in urls if not u.startswith("__")} | news_links,
+                "news_links": news_links,
                 "baselined": {u.split(":", 1)[1] for u in urls if u.startswith("__baseline__:")},
+                "rechecked": {u.split(":", 1)[1] for u in urls if u.startswith("__recheck__:")},
                 "by_outlet": by_outlet}
 
     def is_empty(self) -> bool:
@@ -1507,8 +1587,17 @@ class CsvStore:
         with self.news.open("w", newline="", encoding="utf-8-sig") as f:
             csv.writer(f).writerows(rows)
 
-    def write_by_hour(self, matrix):
-        with (self.news.parent / "by_hour.csv").open("w", newline="", encoding="utf-8-sig") as f:
+    def write_by_hour(self, matrix, tab=BY_HOUR_TAB, title="", subtitle=""):
+        name = "by_hour.csv" if tab == BY_HOUR_TAB else "official_by_hour.csv"
+        with (self.news.parent / name).open("w", newline="", encoding="utf-8-sig") as f:
+            csv.writer(f).writerows(matrix)
+
+    def all_official(self):
+        return self._rows(self.official)
+
+    def write_table(self, tab, matrix, freeze=1):
+        name = slugify(tab) + ".csv"
+        with (self.news.parent / name).open("w", newline="", encoding="utf-8-sig") as f:
             csv.writer(f).writerows(matrix)
 
     def write_institutions(self, matrix):
@@ -1542,9 +1631,11 @@ class CsvStore:
         for r in news:
             if len(r) > di:
                 by_outlet.setdefault(r[di], []).append(norm_title(r[ti]))
-        return {"seen_urls": {u for u in urls if not u.startswith("__baseline__:")}
-                             | {norm_url(r[li]) for r in news if len(r) > li and r[li]},
+        news_links = {norm_url(r[li]) for r in news if len(r) > li and r[li]}
+        return {"seen_urls": {u for u in urls if not u.startswith("__")} | news_links,
+                "news_links": news_links,
                 "baselined": {u.split(":", 1)[1] for u in urls if u.startswith("__baseline__:")},
+                "rechecked": {u.split(":", 1)[1] for u in urls if u.startswith("__recheck__:")},
                 "by_outlet": by_outlet}
 
     def is_empty(self) -> bool:
@@ -1614,6 +1705,54 @@ def col_letter(i: int) -> str:
         i, rem = divmod(i - 1, 26)
         s = chr(65 + rem) + s
     return s
+
+
+CURRENT_TAB = "Trenutno važi (bot)"
+OFFICIAL_BY_HOUR_TAB = "Zvanične po satima (bot)"
+CURRENT_HEADER = [
+    "Institucija / Institution", "Uloga / Role", "Tema / Topic", "Status (poslednja objava) / Status (latest)",
+    "Tip / Type", "Kome je namenjeno / Audience", "Poslednja objava / Latest message",
+    "Sažetak (SR)", "Summary (EN)", "Objavljeno / Published", "Link",
+    "Broj objava o temi / Messages on topic", "Prva objava o temi / First on topic",
+    "Bot prati sajt? / Website monitored?", "Provereno (bot) / Checked by bot",
+]
+
+
+def build_current(official_rows: list[list[str]], now: datetime) -> list[list[str]]:
+    """Что каждое учреждение сообщает СЕЙЧАС: последняя объява по каждой теме."""
+    H = {h: OFFICIAL_HEADER.index(h) for h in OFFICIAL_HEADER}
+    monitored = {domain_of(u) for _n, u, t, _m in PAGES if t == OFFICIAL}
+    roles = {n: (r, site) for n, r, site, _w in INSTITUTIONS}
+    by = {}
+    for r in official_rows:
+        r = list(r) + [""] * (len(OFFICIAL_HEADER) - len(r))
+        when = f"{r[H['Datum / Date']]} {r[H['Objavljeno / Published']] or r[H['Pronašao bot / Found by bot']][11:16]}"
+        insts = [x.strip() for x in r[H["Institucija / Institution"]].split(";") if x.strip()] or ["?"]
+        topics = [x.strip() for x in r[H["Tema / Topic"]].split(";") if x.strip()] or ["Ostalo / Other"]
+        for inst in insts:
+            for topic in topics:
+                by.setdefault((inst, topic), []).append((when, r))
+    stamp = now.strftime("%Y-%m-%d %H:%M")
+    order = [n for n, *_ in INSTITUTIONS] + sorted({i for i, _t in by} - {n for n, *_ in INSTITUTIONS})
+    out = [CURRENT_HEADER]
+    for inst in order:
+        role, site = roles.get(inst, ("", ""))
+        watched = "Da / Yes" if site and domain_of(site) in monitored else "Ne, samo mediji / No, media only"
+        keys = sorted([k for k in by if k[0] == inst], key=lambda k: max(w for w, _ in by[k]), reverse=True)
+        if not keys:
+            out.append([inst, role, "—", "", "", "", "Nema objava o Bariču do sada / Nothing published yet",
+                        "", "", "", site, 0, "", watched, stamp])
+            continue
+        rows = []
+        for k in keys:
+            items = sorted(by[k], key=lambda x: x[0])
+            when, r = items[-1]
+            rows.append([inst, role, k[1], r[H["Status"]], r[H["Tip / Type"]], r[H["Kome je namenjeno / Audience"]],
+                         r[H["Naslov (original) / Headline (original)"]], r[H["Sažetak (SR)"]], r[H["Summary (EN)"]],
+                         when.strip(), r[H["Link"]], len(items), items[0][0].strip(), watched, stamp])
+        rows.sort(key=lambda x: (x[3].startswith("Povučeno"),))       # сначала действующие
+        out += rows
+    return out
 
 
 NCD_TAB = "NCD vesti (bot)"
@@ -1724,7 +1863,7 @@ def main() -> int:
         if not it["title"] or not it["link"]:
             continue
         key = norm_url(it["link"])
-        if key in state["seen_urls"]:
+        if key in state["seen_urls"] and not (it.get("recheck") and key not in state["news_links"]):
             continue
         state["seen_urls"].add(key)
         if it["via"].startswith("Stranica"):
@@ -1753,6 +1892,14 @@ def main() -> int:
         store.write_institutions(institutions_matrix())
     except Exception as exc:
         log(f"[предупреждение] лист «Учреждения» не обновился: {exc}")
+    try:
+        off = store.all_official()
+        store.write_table(CURRENT_TAB, build_current(off, found_at))
+        store.write_by_hour(build_official_by_hour(off), tab=OFFICIAL_BY_HOUR_TAB,
+                            title="Broj zvaničnih objava o eksploziji u Bariču po satu, po instituciji",
+                            subtitle="Official messages about the Barič explosion per hour, by institution")
+    except Exception as exc:
+        log(f"[предупреждение] листы официальных сообщений не обновились: {exc}")
     try:
         store.write_ncd(build_ncd(store.all_news(), store.read_ncd()))
     except Exception as exc:
