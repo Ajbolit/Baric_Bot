@@ -1102,7 +1102,23 @@ def code_official(it: dict) -> None:
     short = f"{it['title']} {it['description']}".lower()       # kome: samo naslov i anons (tekst daje šum)
     it["off_audience"] = "; ".join(k for k, w in OFFICIAL_AUDIENCE.items() if has_any(short, w)) \
         or OFFICIAL_DEFAULT_AUDIENCE
-    it["off_status"] = next((k for k, w in OFFICIAL_STATUS.items() if has_any(text, w)), OFFICIAL_DEFAULT_STATUS)
+    it["off_status"] = status_of(f"{it['title']} {it['description']}")
+
+
+_NEG = re.compile(r"(nije|nisu|ne |još|jos|i dalje|samo za tehni|није|нису|не |још|и даље|само за техни)[^.;:!?]{0,25}$")
+
+
+def status_of(text: str) -> str:
+    """Status iz naslova i anonsa. "Voda NIJE ispravna" ili "samo za tehničku upotrebu" nije povlačenje."""
+    t = " " + fix_homoglyphs(text or "").lower() + " "
+    if "samo za tehni" in t or "само за техни" in t:
+        return OFFICIAL_DEFAULT_STATUS
+    for status, words in OFFICIAL_STATUS.items():
+        for w in words:
+            for m in re.finditer(re.escape(w), t):
+                if not _NEG.search(t[max(0, m.start() - 40):m.start()]):
+                    return status
+    return OFFICIAL_DEFAULT_STATUS
 
 
 def is_official_message(it: dict) -> bool:
@@ -1423,7 +1439,10 @@ def derive_official(rows: list[dict]) -> list[dict]:
         r["Kome je namenjeno / Audience"] = "; ".join(new_aud) or OFFICIAL_DEFAULT_AUDIENCE
         main_tops = [k for k, w in OFFICIAL_TOPICS.items() if has_any(short, w)]
         old_tops = [t for t in r.get("Tema / Topic", "").split("; ") if t and t != "Ostalo / Other"]
-        r["_main_topics"] = main_tops
+        # "zamenjuje poruku" samo po temi iz NASLOVA (sažetak pominje mnogo toga)
+        tl = latin_keep_case(title).lower() + " " + fix_homoglyphs(title).lower()
+        r["_main_topics"] = [k for k, w in OFFICIAL_TOPICS.items() if has_any(tl, w)]
+        r["Status"] = status_of(f"{title} {r.get('Sažetak (SR)', '')}")
         r["Tema / Topic"] = "; ".join(main_tops or old_tops) or "Ostalo / Other"
         if not r.get("Važi do / Valid until"):
             r["Važi do / Valid until"] = valid_until(text)
