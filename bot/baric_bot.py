@@ -309,8 +309,9 @@ OFFICIAL_AUDIENCE = {
     "Stanovnici pogođenog područja / Affected residents": ["meštan", "mestan", "stanovni", "evakuisan", "мештан",
                                                            "становни", "евакуисан"],
     "Hronični pacijenti / Chronic patients": ["hronič", "hronic", "dijaliz", "insulin", "хронич", "дијализ", "инсулин"],
-    "Deca i škole / Children & schools": [" deca ", " dece ", " deci ", " decu ", " decom ", " škol", " skol", "vrtić",
-                                          "vrtic", " деца ", " деце ", " деци ", " децу ", " децом ", " школ", "вртић"],
+    "Deca i škole / Children & schools": [" deca ", " dece ", " deci ", " decu ", " decom ", " đaci", " đake", " učenic",
+                                          "nastava", "vrtić", "vrtic", " деца ", " деце ", " деци ", " децу ", " децом ",
+                                          " ђаци", " ученик", "настава", "вртић"],
     "Davaoci i volonteri / Donors & volunteers": ["davaoc", "volonter", "даваоц", "волонтер"],
     "Trudnice i stariji / Pregnant women & elderly": ["trudnic", "starij", "penzioner", "трудниц", "старији", "пензионер"],
 }
@@ -421,7 +422,7 @@ def fix_homoglyphs(text: str) -> str:
     if not text or not _CYR_ANY.search(text):
         return text
     lat, cyr = len(_LAT.findall(text)), len(_CYR_ANY.findall(text))
-    if lat > cyr * 3:                       # pretežno latinica → svi dvojnici u latinicu
+    if cyr * 10 < lat:                      # ćirilica je retka (pojedina slova) → svi dvojnici u latinicu
         return text.translate(_HOMO)
     # mešovit tekst: popravi samo reči koje imaju i latinična i ćirilična slova
     return re.sub(r"\w+", lambda m: m.group(0).translate(_HOMO)
@@ -429,9 +430,8 @@ def fix_homoglyphs(text: str) -> str:
 
 
 def clean(s: str | None) -> str:
-    s = fix_homoglyphs(html.unescape(s or ""))
-    s = re.sub(r"<[^>]+>", " ", s)
-    return re.sub(r"\s+", " ", s).strip()
+    s = re.sub(r"<[^>]+>", " ", html.unescape(s or ""))
+    return re.sub(r"\s+", " ", fix_homoglyphs(s)).strip()
 
 
 def norm_title(t: str) -> str:
@@ -700,6 +700,21 @@ def links_on_page(base_url: str, page_html: str) -> list[tuple[str, str]]:
             continue
         seen.add(key)
         out.append((url, text))
+    return out
+
+
+# Objave koje je tim prijavio, a bot ih nije sam našao (otvaraju se svaki put dok ne uđu u tabelu)
+MANUAL_URLS = [
+    ("Institut Batut", "https://www.batut.org.rs/index.php?content=3284"),
+]
+
+
+def from_manual(state: dict) -> list[dict]:
+    out = []
+    for name, url in MANUAL_URLS:
+        if norm_url(url) not in state["news_links"]:
+            out.append(new_item(outlet=name, source_type=OFFICIAL, title=name, link=url,
+                                via="Ručno prijavljeno / Reported by team", recheck=True))
     return out
 
 
@@ -1324,22 +1339,35 @@ def detect_issuer(title: str, body: str) -> tuple[str, str]:
             hits.append((tl.find("dom zdravlja"), "Dom zdravlja Obrenovac", "Ne / No"))
         if not any(h[1].startswith("Crveni krst") for h in hits) and "crveni krst" in tl:
             hits.append((tl.find("crveni krst"), "Crveni krst (nije navedeno koji / unspecified)", ""))
-        # ko GOVORI: institucija tik uz glagol ("MUP naredio", "oglasio se BVK", "saopštio je Batut")
-        speaking = [h for h in hits if _SAID.search(tl[max(0, h[0] - 45):h[0]]) or
-                    _SAID.search(tl[h[0]:h[0] + 70])]
+        # ko GOVORI: "MUP naredio", "oglasio se BVK", "saopštio je Batut", "Batut:", "preporuke Batuta"
+        def speaks(h):
+            after = tl[h[0]:h[0] + 70]
+            if re.match(r"\w+-a\b", after) and not re.match(r"\w+-a\s*[:\"„]", after):
+                return False                     # "upozorenja MUP-a" = o MUP-u, ne govori MUP
+            return bool(_SAID.search(tl[max(0, h[0] - 45):h[0]]) or _SAID.search(after) or
+                        (k == 0 and re.match(r"[^.!?]{0,45}?[:\"„“]", after)))
+        speaking = [h for h in hits if speaks(h)]
         if speaking:
             speaking.sort()
             return speaking[0][1], speaking[0][2]
-        if k == 0 and hits:                      # u naslovu je dovoljno da je institucija navedena
-            hits.sort()
-            return hits[0][1], hits[0][2]
+        if k == 0:                               # bolnice: podaci o povređenima i bez glagola
+            hosp = [h for h in hits if h[1] in HOSPITALS]
+            if hosp:
+                hosp.sort()
+                return hosp[0][1], hosp[0][2]
     return "", ""
+
+
+HOSPITALS = {"Univerzitetski klinički centar Srbije (UKCS)", "KBC Zemun", "KBC Dragiša Mišović", "KBC Zvezdara",
+             "KBC Bežanijska kosa", "Institut za majku i dete", "Univerzitetska dečja klinika (Tiršova)"}
 
 
 _SAID = re.compile(r"\b(saopšti\w*|saopsti\w*|oglasi[olj]\w*|oglasio|izda[olj]\w*|objavi[olj]\w*|naredi[olj]\w*|"
                    r"naloži\w*|nalozi[olj]\w*|uputi[olj]\w*|apeluj\w*|apelova\w*|poziva\w*|upozorava\w*|"
                    r"preporučuj\w*|preporucuj\w*|savetuj\w*|obaveštava\w*|obavestava\w*|izjavi[olj]\w*|rekao|rekla|"
-                   r"otvori[olj]\w*|uspostavi[olj]\w*)\b")
+                   r"otvori[olj]\w*|uspostavi[olj]\w*|opisa[olj]\w*|objasni[olj]\w*|otkri[olj]\w*|upozori[olj]\w*|"
+                   r"preporuk\w*|uputstv\w*|smernic\w*|saopštenj\w*|saopstenj\w*|apel\w*|reči|reci|izjav\w*|"
+                   r"navodi|naveli|navela|naveo)\b")
 
 
 def issuer_for_site(link: str, title: str) -> str:
@@ -1393,7 +1421,8 @@ def lead_of(it: dict) -> str:
 
 def excerpt(text: str, title: str, limit: int = 300) -> str:
     """Kratak izvod iz teksta (kad nema Claude API ključa): prve rečenice posle naslova."""
-    t = _DATE_TXT.sub(" ", re.sub(r"\s+", " ", text or "")).strip()
+    t = re.sub(r"(?i)podeli vest|podijeli|слушај вест|slušaj vest|беоинфо вести", " ", text or "")
+    t = _DATE_WORD.sub(" ", _DATE_TXT.sub(" ", re.sub(r"\s+", " ", t))).strip()
     head = (title or "").lower()[:20]
     sents = re.split(r"(?<=[.!?])\s+", t)
     out = ""
@@ -1504,7 +1533,9 @@ _STOP = {"batut", "institut", "objavio", "objavila", "izdao", "izdala", "preporu
          "oglasila", "hitno", "važne", "vazne", "nakon", "posle", "zbog", "eksplozije", "eksplozija", "bariču", "baricu",
          "barič", "obrenovac", "obrenovcu", "građane", "građanima", "stanovnike", "stanovnicima", "sledeće", "detaljne",
          "čaušić", "causic", "čaušića", "dačić", "dacic", "macut", "šapić", "sapic", "vučić", "vucic", "baricu", "baric",
-         "eksplozija", "eksplozije", "eksploziji", "tragedije", "tragediji", "posle", "nakon"}
+         "eksplozija", "eksplozije", "eksploziji", "tragedije", "tragediji", "posle", "nakon", "saopštio", "saopštila",
+         "saopštilo", "saopstio", "izjavio", "izjavila", "rekao", "rekla", "oglasio", "oglasila", "danas", "jutros",
+         "građani", "građana", "srbije", "fabrici", "fabrike", "prva", "iskra", "namenske", "industrije"}
 
 
 def _words(t: str) -> set[str]:
@@ -1534,9 +1565,13 @@ def group_reposts(rows: list[dict]) -> None:
         best, best_score = None, 0.0
         for g in (groups.get(key, []) if is_media else []):     # dve zvanične objave se nikad ne spajaju
             head = g[0]
-            hours = abs(int(t(r)[11:13] or 0) - int(t(head)[11:13] or 0))
-            if hours > 3:
-                continue                       # novo saopštenje iste institucije posle 3 sata = nova poruka
+            def mins(x):
+                try:
+                    return int(t(x)[11:13]) * 60 + int(t(x)[14:16])
+                except ValueError:
+                    return 0
+            if abs(mins(r) - mins(head)) > 150:
+                continue                       # novo saopštenje iste institucije posle 2,5 sata = nova poruka
             same_topic = set(r.get("Tema / Topic", "").split("; ")) & set(head.get("Tema / Topic", "").split("; ")) \
                 - {"Ostalo / Other", ""}
             def tw(x):
@@ -1544,7 +1579,7 @@ def group_reposts(rows: list[dict]) -> None:
                                               x.get("Sažetak (SR)", "")[:300]))
             common = (tw(r) & set().union(*[tw(x) for x in g])) - name_words
             vague = "Ostalo / Other" in (r.get("Tema / Topic", ""), head.get("Tema / Topic", ""))
-            if not same_topic and len(common) < (1 if vague else 2):
+            if not ((same_topic and common) or len(common) >= (1 if vague else 2)):
                 continue                       # različite izjave iste institucije se ne spajaju
             score = 2 * len(same_topic) + len(common)
             if score > best_score:
@@ -1588,8 +1623,11 @@ def merge_official(old_table: list[list[str]], new_rows: list[dict]) -> list[lis
             continue
         links.add(d["Link"])
         rows.append(d)
-    for r in rows:                                # opšti opis sajta nije sažetak objave
-        if is_generic_lead(r.get("Sažetak (SR)", "")):
+    for r in rows:                                # loš sažetak → prazno, pa ga bot ponovo uzme
+        sz = r.get("Sažetak (SR)", "")
+        head = to_plain_latin(r.get("Naslov (original) / Headline (original)", ""))[:25]
+        if (is_generic_lead(sz) or "podeli vest" in sz.lower() or "podijeli" in sz.lower()
+                or (head and to_plain_latin(fix_homoglyphs(sz)).startswith(head))):
             r["Sažetak (SR)"] = ""
     fill_missing(rows)
     rows = derive_official(rows)
@@ -1618,7 +1656,9 @@ MAX_FILL = 20   # koliko starih objava bez sažetka/vremena da otvori po pokreta
 
 def fill_missing(rows: list[dict]) -> None:
     """Stare objave bez sažetka ili vremena: otvori stranicu i uzmi anons i vreme objave (ne Google News)."""
-    todo = [r for r in rows if (not r.get("Sažetak (SR)") or not r.get("Objavljeno / Published"))
+    media = lambda r: not r.get("Gde je objavljeno / Published by", "").startswith("Zvanični")
+    todo = [r for r in rows if (not r.get("Sažetak (SR)") or not r.get("Objavljeno / Published")
+                                or (media(r) and not r.get("Originalni URL institucije / Institution's original URL")))
             and r.get("Link") and not is_google_link(r["Link"]) and not is_homepage(r["Link"])
             and not r.get("_filled")][:MAX_FILL]
 
@@ -1637,6 +1677,9 @@ def fill_missing(rows: list[dict]) -> None:
             r["Objavljeno / Published"] = fmt(it["published"], "%H:%M")
         if not r.get("_text"):
             r["_text"] = (it.get("text") or "")[:3000]
+        if media(r) and not r.get("Originalni URL institucije / Institution's original URL"):
+            it["source_type"] = MEDIA
+            r["Originalni URL institucije / Institution's original URL"] = official_link_in(it) or "— nema linka / no link"
     with cf.ThreadPoolExecutor(max_workers=6) as ex:
         list(ex.map(one, todo))
 
@@ -2467,7 +2510,7 @@ def main() -> int:
     sitemap_ready, sitemap_to_open = from_sitemaps(state)
     items += sitemap_ready
     candidates, remember = watch_pages(state)
-    candidates = sitemap_to_open + candidates
+    candidates = from_manual(state) + sitemap_to_open + candidates
 
     # открыть новые статьи со страниц (параллельно, с лимитом)
     fresh, seen_now = [], set()
