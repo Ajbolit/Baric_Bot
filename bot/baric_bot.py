@@ -104,7 +104,6 @@ PAGES = [
     ("RFZO", "https://www.rfzo.rs", OFFICIAL, "official"),
     ("ALIMS", "https://www.alims.gov.rs", OFFICIAL, "official"),
     ("Ministarstvo prosvete", "https://prosveta.gov.rs", OFFICIAL, "official"),
-    ("Predsednik Republike", "https://www.predsednik.rs", OFFICIAL, "official"),
     ("Institut za transfuziju krvi Srbije", "https://www.nbti.org.rs", OFFICIAL, "official"),
     ("MUP Srbije – saopštenja", "https://www.mup.gov.rs/wps/portal/sr/aktuelno/saopstenja", OFFICIAL, "official"),
     ("JKP Vodovod i kanalizacija Obrenovac", "https://www.vikobrenovac.rs", OFFICIAL, "official"),  # nije provereno
@@ -195,9 +194,11 @@ INSTITUTIONS = [
     ("Ministarstvo zdravlja", "Bolnice, broj povređenih / Ministry of Health",
      "https://www.zdravlje.gov.rs", ["ministarstvo zdravlja", "министарство здравља"]),
     ("Gradski zavod za javno zdravlje Beograd", "Voda i vazduh, sanitarne preporuke / City Public Health Institute",
-     "https://www.zdravlje.org.rs", ["zavod za javno zdravlje", "завод за јавно здравље", "gzzjz"]),
+     "https://www.zdravlje.org.rs", ["zavod za javno zdravlje", "zavoda za javno zdravlje", "zavodu za javno zdravlje", "завод за јавно здравље",
+                                     "завода за јавно здравље", "gzzjz"]),
     ("Institut Batut", "Nacionalni institut za javno zdravlje / National Public Health Institute",
-     "https://www.batut.org.rs", ["batut", "батут"]),
+     "https://www.batut.org.rs", ["batut", "батут", "institut za javno zdravlje", "instituta za javno zdravlje", "institutu za javno zdravlje",
+                                    "институт за јавно здравље", "института за јавно здравље"]),
     ("MUP – Sektor za vanredne situacije", "Sektor za vanredne situacije: evakuacija, opasnost / Interior Ministry, Emergency Sector",
      "https://www.mup.gov.rs", ["mup", "муп", "sektor za vanredne", "сектор за ванредне", "čaušić", "чаушић"]),
     ("Beogradski vodovod i kanalizacija", "Vodosnabdevanje / Water utility",
@@ -221,7 +222,7 @@ INSTITUTIONS = [
                                        "ministarka zaštite životne", "министарка заштите животне"]),
     ("Agencija za zaštitu životne sredine (SEPA)", "Kvalitet vazduha / Environmental Protection Agency, air quality",
      "https://www.sepa.gov.rs", ["agencija za zaštitu životne", "агенција за заштиту животне", " sepa",
-                                  "kvalitet vazduha", "квалитет ваздуха"]),
+                                  ]),
     ("Republički hidrometeorološki zavod (RHMZ)", "Vetar, širenje dima / Hydrometeorological Service",
      "https://www.hidmet.gov.rs", ["rhmz", "рхмз", "hidrometeorolo", "хидрометеоролош"]),
     ("Ministarstvo odbrane", "Namenska industrija, fabrika / Ministry of Defence (defence industry)",
@@ -260,8 +261,6 @@ INSTITUTIONS = [
      ["institut za majku i dete", "institutu za majku i dete", "институт за мајку и дете"]),
     ("Univerzitetska dečja klinika (Tiršova)", "Dečja bolnica / University Children's Hospital",
      "https://www.udk.bg.ac.rs", ["tiršov", "tirsov", "dečja klinika", "dečjoj klinici", "тиршов", "дечја клиника"]),
-    ("Predsednik Republike", "Izjave predsednika / President of the Republic",
-     "https://www.predsednik.rs", ["predsednik republike", "председник републике", "vučić", "вучић"]),
 ]
 
 # --- Кодирование официальных сообщений --------------------------------------
@@ -274,8 +273,9 @@ OFFICIAL_TYPES = {   # порядок важен: первое совпаден�
 }
 OFFICIAL_DEFAULT_TYPE = "Informacija / Information"
 OFFICIAL_TOPICS = {
-    "Voda / Water": ["voda", "vodu", "vode ", "vodom", "vodovod", "cistern", "pijać", "pijac", "česm", "cesm",
-                     "вода", "воду", "воде ", "водом", "водовод", "цистерн", "пијаћ", "чесм"],
+    "Voda / Water": [" voda", " vodu", " vode ", " vodom", " vodi ", "vodovod", " za piće", " za pice", " за пиће", "vodosnabd", "cistern", "pijać", "pijac",
+                     " česm", " cesm", " вода", " воду", " воде ", " водом", " води ", "водовод", "водоснабд",
+                     "цистерн", "пијаћ", " чесм"],
     "Vazduh / Air": ["vazduh", "zagađ", "zagad", "ваздух", "загађ"],
     "Evakuacija i prihvat / Evacuation & shelter": ["evaku", "prihvat", "smeštaj", "smestaj", "евак", "прихват", "смештај"],
     "Bolnice i zdravstvena pomoć / Health services": ["dom zdravlja", "bolnic", "hitna pomo", "hitnoj pomo", "hitne pomo",
@@ -286,7 +286,8 @@ OFFICIAL_TOPICS = {
                                                           "терапиј", "инсулин", "дијализ", "хронич", "кисеоник",
                                                           "апотек", "рецепт"],
     "Krv / Blood": ["krv", "transfuz", "davaoc", "крв", "трансфуз", "даваоц"],
-    "Pomoć i donacije / Aid & donations": ["donac", "humanitar", "crveni krst", "prikuplj", "донац", "хуманитар",
+    "Pomoć i donacije / Aid & donations": ["donac", "donir", "humanitar", "crveni krst", "prikuplj", "potrepšt",
+                                                 "донац", "донир", "хуманитар",
                                                  "црвени крст", "прикупљ"],
     "Saobraćaj / Transport": ["saobraćaj", "saobracaj", "autobus", "zatvoren put", "obustav",
                                        "саобраћај", "аутобус", "обустав"],
@@ -308,8 +309,8 @@ OFFICIAL_AUDIENCE = {
     "Stanovnici pogođenog područja / Affected residents": ["meštan", "mestan", "stanovni", "evakuisan", "мештан",
                                                            "становни", "евакуисан"],
     "Hronični pacijenti / Chronic patients": ["hronič", "hronic", "dijaliz", "insulin", "хронич", "дијализ", "инсулин"],
-    "Deca i škole / Children & schools": ["deca", "dece", "deci", "decu", "škol", "skol", "vrtić", "vrtic",
-                                          "деца", "деце", "деци", "децу", "школ", "вртић"],
+    "Deca i škole / Children & schools": [" deca ", " dece ", " deci ", " decu ", " decom ", " škol", " skol", "vrtić",
+                                          "vrtic", " деца ", " деце ", " деци ", " децу ", " децом ", " школ", "вртић"],
     "Davaoci i volonteri / Donors & volunteers": ["davaoc", "volonter", "даваоц", "волонтер"],
     "Trudnice i stariji / Pregnant women & elderly": ["trudnic", "starij", "penzioner", "трудниц", "старији", "пензионер"],
 }
@@ -536,7 +537,7 @@ def ncd_decide(current: str, title: str, text: str, text_note: str) -> tuple[str
 
 
 def has_any(text: str, words: list[str]) -> bool:
-    text = " " + fix_homoglyphs(text) + " "
+    text = " " + re.sub(r"[^\w\s]+", " ", fix_homoglyphs(text)) + " "
     return any(w in text for w in words)
 
 
@@ -1111,7 +1112,9 @@ _NEG = re.compile(r"(nije|nisu|ne |još|jos|i dalje|samo za tehni|није|ни�
 def status_of(text: str) -> str:
     """Status iz naslova i anonsa. "Voda NIJE ispravna" ili "samo za tehničku upotrebu" nije povlačenje."""
     t = " " + fix_homoglyphs(text or "").lower() + " "
-    if "samo za tehni" in t or "само за техни" in t:
+    still = ("samo za tehni", "samo za sanitar", "ostaje na snazi", "i dalje važi", "zabrana ostaje", "nije za piće",
+             "ne koristiti", "не користити", "само за техни", "само за санитар", "остаје на снази", "није за пиће")
+    if any(x in t for x in still):              # npr. "u Beogradu ispravna, u Obrenovcu zabrana ostaje"
         return OFFICIAL_DEFAULT_STATUS
     for status, words in OFFICIAL_STATUS.items():
         for w in words:
@@ -1286,7 +1289,7 @@ def detect_issuer(title: str, body: str) -> tuple[str, str]:
         country = {"CG": "Crne Gore"}.get(m.group(2), m.group(2))
         who = m.group(1)[:m.start(2) - m.start(1)].strip()
         return f"{who} {country} (inostranstvo / abroad)", f"Ne, inostranstvo / No, abroad ({country})"
-    for text in (title, body):
+    for k, text in enumerate((title, body)):
         t = latin_keep_case(text)
         tl = t.lower()
         hits = []
@@ -1321,10 +1324,22 @@ def detect_issuer(title: str, body: str) -> tuple[str, str]:
             hits.append((tl.find("dom zdravlja"), "Dom zdravlja Obrenovac", "Ne / No"))
         if not any(h[1].startswith("Crveni krst") for h in hits) and "crveni krst" in tl:
             hits.append((tl.find("crveni krst"), "Crveni krst (nije navedeno koji / unspecified)", ""))
-        if hits:
+        # ko GOVORI: institucija tik uz glagol ("MUP naredio", "oglasio se BVK", "saopštio je Batut")
+        speaking = [h for h in hits if _SAID.search(tl[max(0, h[0] - 45):h[0]]) or
+                    _SAID.search(tl[h[0]:h[0] + 70])]
+        if speaking:
+            speaking.sort()
+            return speaking[0][1], speaking[0][2]
+        if k == 0 and hits:                      # u naslovu je dovoljno da je institucija navedena
             hits.sort()
             return hits[0][1], hits[0][2]
     return "", ""
+
+
+_SAID = re.compile(r"\b(saopšti\w*|saopsti\w*|oglasi[olj]\w*|oglasio|izda[olj]\w*|objavi[olj]\w*|naredi[olj]\w*|"
+                   r"naloži\w*|nalozi[olj]\w*|uputi[olj]\w*|apeluj\w*|apelova\w*|poziva\w*|upozorava\w*|"
+                   r"preporučuj\w*|preporucuj\w*|savetuj\w*|obaveštava\w*|obavestava\w*|izjavi[olj]\w*|rekao|rekla|"
+                   r"otvori[olj]\w*|uspostavi[olj]\w*)\b")
 
 
 def issuer_for_site(link: str, title: str) -> str:
@@ -1355,9 +1370,19 @@ def valid_until(text: str) -> str:
     return ""
 
 
+_GENERIC = re.compile(r"dobro došli|dobrodošli|добро дошли|званичну веб|zvaničnu veb|zvanična veb|званична веб|"
+                      r"official website of|your content goes here", re.I)
+
+
+def is_generic_lead(d: str) -> bool:
+    return bool(_GENERIC.search(d or "")) and len(re.sub(_GENERIC, "", d or "")) < 200
+
+
 def lead_of(it: dict) -> str:
     """Sažetak bez AI: anons same objave (og:description), inače prve rečenice teksta."""
-    d = clean(it.get("description", ""))
+    d = re.sub(r"(?i)^\s*your content goes here\s*", "", clean(it.get("description", "")))
+    if is_generic_lead(d):
+        d = ""
     t = clean(it.get("title", ""))
     if len(d) >= 40 and not d.lower().startswith(t.lower()[:30]) and "news.google" not in d:
         return d[:400] + " [anons]"
@@ -1416,9 +1441,6 @@ def derive_official(rows: list[dict]) -> list[dict]:
             fresh = [n for n, _r, _s, words in INSTITUTIONS if has_any(lowt, words)]
             r["Institucija po ključnoj reči / Matched institution"] = "; ".join(fresh)
             issuer, local = detect_issuer(title, body)
-            if not issuer:                         # ništa po pravilima → institucija po ključnoj reči
-                issuer = r.get("Institucija po ključnoj reči / Matched institution", "").split(";")[0].strip()
-                local = "Ne / No" if issuer else ""
         r["Ko je izdao / Issued by"] = issuer or "Nepoznato / Unknown"
         r["Lokalni ogranak / Local branch"] = local
         low = fix_homoglyphs(text).lower()
@@ -1443,7 +1465,7 @@ def derive_official(rows: list[dict]) -> list[dict]:
         tl = latin_keep_case(title).lower() + " " + fix_homoglyphs(title).lower()
         r["_main_topics"] = [k for k, w in OFFICIAL_TOPICS.items() if has_any(tl, w)]
         r["Status"] = status_of(f"{title} {r.get('Sažetak (SR)', '')}")
-        r["Tema / Topic"] = "; ".join(main_tops or old_tops) or "Ostalo / Other"
+        r["Tema / Topic"] = "; ".join(main_tops) or "Ostalo / Other"
         if not r.get("Važi do / Valid until"):
             r["Važi do / Valid until"] = valid_until(text)
         if not r.get("Sažetak (SR)") and r.get("_text"):
@@ -1480,7 +1502,9 @@ def derive_official(rows: list[dict]) -> list[dict]:
 
 _STOP = {"batut", "institut", "objavio", "objavila", "izdao", "izdala", "preporuke", "preporuka", "oglasio",
          "oglasila", "hitno", "važne", "vazne", "nakon", "posle", "zbog", "eksplozije", "eksplozija", "bariču", "baricu",
-         "barič", "obrenovac", "obrenovcu", "građane", "građanima", "stanovnike", "stanovnicima", "sledeće", "detaljne"}
+         "barič", "obrenovac", "obrenovcu", "građane", "građanima", "stanovnike", "stanovnicima", "sledeće", "detaljne",
+         "čaušić", "causic", "čaušića", "dačić", "dacic", "macut", "šapić", "sapic", "vučić", "vucic", "baricu", "baric",
+         "eksplozija", "eksplozije", "eksploziji", "tragedije", "tragediji", "posle", "nakon"}
 
 
 def _words(t: str) -> set[str]:
@@ -1511,14 +1535,18 @@ def group_reposts(rows: list[dict]) -> None:
         for g in (groups.get(key, []) if is_media else []):     # dve zvanične objave se nikad ne spajaju
             head = g[0]
             hours = abs(int(t(r)[11:13] or 0) - int(t(head)[11:13] or 0))
-            if hours > 6:
-                continue
+            if hours > 3:
+                continue                       # novo saopštenje iste institucije posle 3 sata = nova poruka
             same_topic = set(r.get("Tema / Topic", "").split("; ")) & set(head.get("Tema / Topic", "").split("; ")) \
                 - {"Ostalo / Other", ""}
-            common = (_words(r.get("Naslov (original) / Headline (original)", "")) & \
-                _words(" ".join(x.get("Naslov (original) / Headline (original)", "") for x in g))) - name_words
+            def tw(x):
+                return _words(latin_keep_case(x.get("Naslov (original) / Headline (original)", "") + " " +
+                                              x.get("Sažetak (SR)", "")[:300]))
+            common = (tw(r) & set().union(*[tw(x) for x in g])) - name_words
             vague = "Ostalo / Other" in (r.get("Tema / Topic", ""), head.get("Tema / Topic", ""))
-            score = 2 * len(same_topic) + len(common) + (0.5 if vague else 0)
+            if not same_topic and len(common) < (1 if vague else 2):
+                continue                       # različite izjave iste institucije se ne spajaju
+            score = 2 * len(same_topic) + len(common)
             if score > best_score:
                 best, best_score = g, score
         if best is not None:
@@ -1560,8 +1588,14 @@ def merge_official(old_table: list[list[str]], new_rows: list[dict]) -> list[lis
             continue
         links.add(d["Link"])
         rows.append(d)
+    for r in rows:                                # opšti opis sajta nije sažetak objave
+        if is_generic_lead(r.get("Sažetak (SR)", "")):
+            r["Sažetak (SR)"] = ""
     fill_missing(rows)
     rows = derive_official(rows)
+    # mediji bez institucije koja je nešto saopštila = nije zvanična objava (npr. lične priče, studenti)
+    rows = [r for r in rows if r.get("Gde je objavljeno / Published by", "").startswith("Zvanični")
+            or not r["Ko je izdao / Issued by"].startswith("Nepoznato")]
     # samo institucije Srbije: inostrane (Crna Gora, BiH...) se ne vode na ovom listu
     rows = [r for r in rows if not is_foreign(r)]
     return [OFFICIAL_HEADER] + [[str(r.get(h, "")) for h in OFFICIAL_HEADER] for r in rows]
