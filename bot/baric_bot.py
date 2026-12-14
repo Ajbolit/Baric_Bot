@@ -2151,27 +2151,34 @@ class SheetStore:
             ws.add_rows(len(matrix) - ws.row_count + 50)
         if ws.col_count < len(NCD_HEADER):
             ws.add_cols(len(NCD_HEADER) - ws.col_count)
-        ws.batch_clear([f"A1:{col_letter(len(NCD_HEADER) - 1)}{max(ws.row_count, len(matrix))}"])
-        ws.update(values=matrix, range_name="A1", value_input_option="RAW")
         if created:
             ws.freeze(rows=1)
-            reqs = []
-            for name, opts in NCD_CHOICES.items():
-                c = NCD_HEADER.index(name)
-                reqs.append({"setDataValidation": {
-                    "range": {"sheetId": ws.id, "startRowIndex": 1, "endRowIndex": 5000,
-                              "startColumnIndex": c, "endColumnIndex": c + 1},
-                    "rule": {"condition": {"type": "ONE_OF_LIST",
-                                           "values": [{"userEnteredValue": o} for o in opts]},
-                             "showCustomUi": True, "strict": False}}})
-            c0 = len(NCD_AUTO)
-            reqs.append({"repeatCell": {
-                "range": {"sheetId": ws.id, "startRowIndex": 0, "endRowIndex": 1,
-                          "startColumnIndex": c0, "endColumnIndex": len(NCD_HEADER)},
-                "cell": {"userEnteredFormat": {"backgroundColor": {"red": 1, "green": 0.95, "blue": 0.7},
-                                               "textFormat": {"bold": True}}},
-                "fields": "userEnteredFormat(backgroundColor,textFormat)"}})
-            self.sh.batch_update({"requests": reqs})
+        # Обновляем данные и правила одной транзакцией, без предварительной очистки.
+        # updateCells очищает остаток диапазона, если строк стало меньше.
+        reqs = [{"updateCells": {
+            "range": {"sheetId": ws.id, "startRowIndex": 0, "endRowIndex": ws.row_count,
+                      "startColumnIndex": 0, "endColumnIndex": len(NCD_HEADER)},
+            "rows": [{"values": [{"userEnteredValue": {"stringValue": str(v)}} if v is not None and v != "" else {}
+                                 for v in row]} for row in matrix],
+            "fields": "userEnteredValue"}}]
+        # Списки нужны и на уже существующем листе.
+        for name, opts in NCD_CHOICES.items():
+            c = NCD_HEADER.index(name)
+            reqs.append({"setDataValidation": {
+                "range": {"sheetId": ws.id, "startRowIndex": 1, "endRowIndex": ws.row_count,
+                          "startColumnIndex": c, "endColumnIndex": c + 1},
+                "rule": {"condition": {"type": "ONE_OF_LIST",
+                                       "values": [{"userEnteredValue": o} for o in opts]},
+                         "showCustomUi": True, "strict": False}}})
+        c0 = len(NCD_AUTO)
+        reqs.append({"repeatCell": {
+            "range": {"sheetId": ws.id, "startRowIndex": 0, "endRowIndex": 1,
+                      "startColumnIndex": c0, "endColumnIndex": len(NCD_HEADER)},
+            "cell": {"userEnteredFormat": {"backgroundColor": {"red": 1, "green": 0.95, "blue": 0.7},
+                                           "textFormat": {"bold": True}}},
+            "fields": "userEnteredFormat(backgroundColor,textFormat)"}})
+        self.sh.batch_update({"requests": reqs})
+        if created:
             print("Лист «NCD vesti» создан")
 
     def write_institutions(self, matrix):
@@ -2479,12 +2486,18 @@ NCD_AUTO = ["Datum / Date", "Objavljeno / Published", "Medij / Outlet",
             "NCD grupa / NCD group", "NCD ključne reči / NCD keywords", "Sažetak (SR)", "Summary (EN)",
             "Poziv za pomoć? / Call for support?", "Link", "Snimak u arhivi / Wayback snapshot"]
 # колонки, которые заполняет человек — бот их не трогает
-NCD_MANUAL = ["Proverio čovek / Checked by human", "Prekid NCD nege? / NCD care disrupted?",
-              "Šta je pogođeno / What was affected", "Šta je urađeno / Response", "Beleška / Note"]
+NCD_OLD = "Prekid NCD nege? / NCD care disrupted?"
+NCD_BREAK = "Prijavljen prekid lečenja / Reported treatment interruption"
+NCD_RISK = "Upozorenje na rizik / Risk warning"
+NCD_ARCHIVE = "Ranija oznaka prekida NCD nege / Previous NCD disruption label"
+NCD_MANUAL = ["Proverio čovek / Checked by human", NCD_BREAK, NCD_RISK,
+              "Šta je pogođeno / What was affected", "Šta je urađeno / Response",
+              "Beleška / Note", NCD_ARCHIVE]
 NCD_HEADER = NCD_AUTO + NCD_MANUAL
 NCD_CHOICES = {
     "Proverio čovek / Checked by human": ["Da, NCD / Yes, NCD", "Ne, nije NCD / No, not NCD"],
-    "Prekid NCD nege? / NCD care disrupted?": ["Da / Yes", "Ne / No", "Rizik / Risk", "Nepoznato / Unknown"],
+    NCD_BREAK: ["Da / Yes", "Ne / No", "Nije navedeno / Not reported"],
+    NCD_RISK: ["Da / Yes", "Ne / No"],
     "Šta je pogođeno / What was affected": [
         "Dijaliza / Dialysis", "Lekovi, insulin / Medicines, insulin", "Kiseonik / Oxygen",
         "Pristup domu zdravlja / Access to primary care", "Voda, struja, gas / Water, power, gas",
@@ -2505,17 +2518,34 @@ def build_ncd(news_rows: list[list[str]], old: list[list[str]]) -> list[list[str
     idx = {h: NEWS_HEADER.index(h) for h in NEWS_HEADER}
     keep = {}
     if old:
-        li = NCD_HEADER.index("Link")
-        for r in old[1:]:
-            r = list(r) + [""] * (len(NCD_HEADER) - len(r))
-            if r[li] and any(r[len(NCD_AUTO):]):
-                keep[r[li]] = r[len(NCD_AUTO):len(NCD_HEADER)]
+        # Читаем по заголовкам, чтобы при переходе M:Q -> M:S не сдвинуть оценки.
+        header = [str(h or "").strip() for h in old[0]]
+        names = [h for h in header if h]
+        if ("Link" not in names or len(names) != len(set(names))
+                or set(names) - set(NCD_HEADER) - {NCD_OLD}):
+            raise ValueError("NCD: неизвестные или повторные заголовки, запись отменена")
+        for number, r in enumerate(old[1:], 2):
+            if any(v for i, v in enumerate(r) if i >= len(header) or not header[i]):
+                raise ValueError(f"NCD: данные без заголовка в строке {number}")
+            record = dict(zip(header, r))
+            legacy = record.get(NCD_OLD)
+            if legacy:
+                if record.get(NCD_ARCHIVE) and record[NCD_ARCHIVE] != legacy:
+                    raise ValueError(f"NCD: конфликт старых отметок в строке {number}")
+                record[NCD_ARCHIVE] = legacy
+            manual = [record.get(h) or "" for h in NCD_MANUAL]
+            if not any(manual):
+                continue
+            link = (record.get("Link") or "").strip()
+            if not link or (link in keep and keep[link] != manual):
+                raise ValueError(f"NCD: нет ссылки или разные оценки одного URL в строке {number}")
+            keep[link] = manual
     rows, seen = [], set()
     for r in news_rows:
         r = list(r) + [""] * (len(NEWS_HEADER) - len(r))
         ncd = MIGRATE_LABELS.get(r[idx["Vezano za NCD? / NCD-related?"]], r[idx["Vezano za NCD? / NCD-related?"]])
-        link = r[idx["Link"]]
-        if ncd not in ("Da / Yes", "Indirektno / Indirectly") or link in seen:
+        link = (r[idx["Link"]] or "").strip()
+        if not link or ncd not in ("Da / Yes", "Indirektno / Indirectly") or link in seen:
             continue
         seen.add(link)
         kw = r[idx["NCD ključne reči / NCD keywords"]]
